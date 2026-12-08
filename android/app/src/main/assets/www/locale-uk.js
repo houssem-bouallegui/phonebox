@@ -2,6 +2,7 @@
 window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
   "uk": {
     "strings": {
+      "s.updates.unverified": "Не перевірено: оновлення не звіряються з атестацією збірки. Встановлюйте лише довірені релізи.",
       "s.ap.widgetSettingsTab": "Налаштування",
       "s.ap.widgetAppearanceTab": "Вигляд",
       "s.ap.useGlobalFill": "Використовувати глобальне заповнення віджетів",

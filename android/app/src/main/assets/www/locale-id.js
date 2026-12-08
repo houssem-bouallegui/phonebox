@@ -2,6 +2,7 @@
 window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
   "id": {
     "strings": {
+      "s.updates.unverified": "Belum diverifikasi: pembaruan tidak diperiksa dengan atestasi build. Pasang hanya rilis yang Anda percayai.",
       "s.ap.widgetSettingsTab": "Pengaturan",
       "s.ap.widgetAppearanceTab": "Tampilan",
       "s.ap.useGlobalFill": "Gunakan isian widget global",

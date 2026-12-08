@@ -2,6 +2,7 @@
 window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
   "zh-Hant": {
     "strings": {
+      "s.updates.unverified": "未驗證：更新未經建置證明檢查。請只安裝你信任的版本。",
       "s.ap.widgetSettingsTab": "設定",
       "s.ap.widgetAppearanceTab": "外觀",
       "s.ap.useGlobalFill": "使用全域小工具填色",

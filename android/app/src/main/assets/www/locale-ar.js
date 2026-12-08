@@ -2,6 +2,7 @@
 window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
   "ar": {
     "strings": {
+      "s.updates.unverified": "غير متحقق: التحديثات لا تُفحص بشهادة البناء. ثبّت الإصدارات الموثوقة فقط.",
       "s.ap.widgetSettingsTab": "الإعدادات",
       "s.ap.widgetAppearanceTab": "المظهر",
       "s.ap.useGlobalFill": "استخدام تعبئة الأدوات العامة",

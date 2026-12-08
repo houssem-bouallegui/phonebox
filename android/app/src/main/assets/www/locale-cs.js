@@ -2,6 +2,7 @@
 window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
   "cs": {
     "strings": {
+      "s.updates.unverified": "Neověřeno: aktualizace se neověřují pomocí atestace sestavení. Instalujte jen vydání, kterým důvěřujete.",
       "s.ap.widgetSettingsTab": "Nastavení",
       "s.ap.widgetAppearanceTab": "Vzhled",
       "s.ap.useGlobalFill": "Použít globální výplň widgetů",
