@@ -14,5 +14,396 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.unauthorized": "Hermes rejected the key",
       "w.hermes.unreachable": "Hermes gateway is not reachable"
     }
+  },
+  "tr": {
+    "strings": {
+      "w.hermes.title": "Hermes",
+      "w.hermes.state.running": "Ağ geçidi çalışıyor",
+      "w.hermes.state.unknown": "Ağ geçidi durumu bilinmiyor",
+      "w.hermes.agents": "Çalışan ajanlar",
+      "w.hermes.lastRequest": "Son istek",
+      "w.hermes.noRequests": "henüz yok",
+      "w.hermes.noKey": "Bu bilgisayarda Hermes anahtarı yok",
+      "w.hermes.unauthorized": "Hermes anahtarı reddetti",
+      "w.hermes.unreachable": "Hermes ağ geçidine ulaşılamıyor"
+    },
+    "catalog": {
+      "Hermes status": "Hermes durumu",
+      "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "Yerel Hermes ağ geçidi: durumu, çalışan ajanlar ve son istekten bu yana geçen süre. Yalnızca okunur; mesaj metni yok."
+    }
+  },
+  "de": {
+    "strings": {
+      "w.hermes.title": "Hermes",
+      "w.hermes.state.running": "Gateway läuft",
+      "w.hermes.state.unknown": "Gateway-Status unbekannt",
+      "w.hermes.agents": "Laufende Agenten",
+      "w.hermes.lastRequest": "Letzte Anfrage",
+      "w.hermes.noRequests": "noch keine",
+      "w.hermes.noKey": "Kein Hermes-Schlüssel auf diesem Computer",
+      "w.hermes.unauthorized": "Hermes hat den Schlüssel abgelehnt",
+      "w.hermes.unreachable": "Das Hermes-Gateway ist nicht erreichbar"
+    },
+    "catalog": {
+      "Hermes status": "Hermes-Status",
+      "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "Das lokale Hermes-Gateway: sein Status, laufende Agenten und die Zeit seit der letzten Anfrage. Nur lesen; kein Nachrichtentext."
+    }
+  },
+  "fr": {
+    "strings": {
+      "w.hermes.title": "Hermes",
+      "w.hermes.state.running": "Passerelle active",
+      "w.hermes.state.unknown": "État de la passerelle inconnu",
+      "w.hermes.agents": "Agents en cours",
+      "w.hermes.lastRequest": "Dernière requête",
+      "w.hermes.noRequests": "aucune encore",
+      "w.hermes.noKey": "Aucune clé Hermes sur cet ordinateur",
+      "w.hermes.unauthorized": "Hermes a rejeté la clé",
+      "w.hermes.unreachable": "La passerelle Hermes est injoignable"
+    },
+    "catalog": {
+      "Hermes status": "État Hermes",
+      "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "La passerelle Hermes locale : son état, les agents en cours et le temps écoulé depuis la dernière requête. Lecture seule ; aucun texte de message."
+    }
+  },
+  "es": {
+    "strings": {
+      "w.hermes.title": "Hermes",
+      "w.hermes.state.running": "Pasarela en marcha",
+      "w.hermes.state.unknown": "Estado de la pasarela desconocido",
+      "w.hermes.agents": "Agentes en ejecución",
+      "w.hermes.lastRequest": "Última solicitud",
+      "w.hermes.noRequests": "ninguna todavía",
+      "w.hermes.noKey": "No hay clave de Hermes en este equipo",
+      "w.hermes.unauthorized": "Hermes rechazó la clave",
+      "w.hermes.unreachable": "No se puede acceder a la pasarela de Hermes"
+    },
+    "catalog": {
+      "Hermes status": "Estado de Hermes",
+      "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "La pasarela local de Hermes: su estado, los agentes en ejecución y el tiempo desde la última solicitud. Solo lectura; sin texto de mensajes."
+    }
+  },
+  "it": {
+    "strings": {
+      "w.hermes.title": "Hermes",
+      "w.hermes.state.running": "Gateway in esecuzione",
+      "w.hermes.state.unknown": "Stato del gateway sconosciuto",
+      "w.hermes.agents": "Agenti in esecuzione",
+      "w.hermes.lastRequest": "Ultima richiesta",
+      "w.hermes.noRequests": "nessuna ancora",
+      "w.hermes.noKey": "Nessuna chiave Hermes su questo computer",
+      "w.hermes.unauthorized": "Hermes ha rifiutato la chiave",
+      "w.hermes.unreachable": "Il gateway Hermes non è raggiungibile"
+    },
+    "catalog": {
+      "Hermes status": "Stato di Hermes",
+      "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "Il gateway Hermes locale: stato, agenti in esecuzione e tempo dall'ultima richiesta. Sola lettura; nessun testo dei messaggi."
+    }
+  },
+  "pt": {
+    "strings": {
+      "w.hermes.title": "Hermes",
+      "w.hermes.state.running": "Gateway em execução",
+      "w.hermes.state.unknown": "Estado do gateway desconhecido",
+      "w.hermes.agents": "Agentes em execução",
+      "w.hermes.lastRequest": "Último pedido",
+      "w.hermes.noRequests": "nenhum ainda",
+      "w.hermes.noKey": "Não há chave do Hermes neste computador",
+      "w.hermes.unauthorized": "O Hermes rejeitou a chave",
+      "w.hermes.unreachable": "Não é possível contactar o gateway do Hermes"
+    },
+    "catalog": {
+      "Hermes status": "Estado do Hermes",
+      "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "O gateway local do Hermes: o estado, os agentes em execução e o tempo desde o último pedido. Só leitura; sem texto de mensagens."
+    }
+  },
+  "pt-BR": {
+    "strings": {
+      "w.hermes.title": "Hermes",
+      "w.hermes.state.running": "Gateway em execução",
+      "w.hermes.state.unknown": "Estado do gateway desconhecido",
+      "w.hermes.agents": "Agentes em execução",
+      "w.hermes.lastRequest": "Última requisição",
+      "w.hermes.noRequests": "nenhuma ainda",
+      "w.hermes.noKey": "Não há chave do Hermes neste computador",
+      "w.hermes.unauthorized": "O Hermes rejeitou a chave",
+      "w.hermes.unreachable": "Não foi possível acessar o gateway do Hermes"
+    },
+    "catalog": {
+      "Hermes status": "Status do Hermes",
+      "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "O gateway local do Hermes: o status, os agentes em execução e o tempo desde a última requisição. Somente leitura; sem texto de mensagens."
+    }
+  },
+  "ro": {
+    "strings": {
+      "w.hermes.title": "Hermes",
+      "w.hermes.state.running": "Gateway în funcțiune",
+      "w.hermes.state.unknown": "Starea gateway-ului necunoscută",
+      "w.hermes.agents": "Agenți în funcțiune",
+      "w.hermes.lastRequest": "Ultima cerere",
+      "w.hermes.noRequests": "niciuna încă",
+      "w.hermes.noKey": "Nu există cheie Hermes pe acest calculator",
+      "w.hermes.unauthorized": "Hermes a respins cheia",
+      "w.hermes.unreachable": "Gateway-ul Hermes nu poate fi contactat"
+    },
+    "catalog": {
+      "Hermes status": "Starea Hermes",
+      "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "Gateway-ul local Hermes: starea, agenții în funcțiune și timpul de la ultima cerere. Doar citire; fără text de mesaje."
+    }
+  },
+  "nl": {
+    "strings": {
+      "w.hermes.title": "Hermes",
+      "w.hermes.state.running": "Gateway actief",
+      "w.hermes.state.unknown": "Status van gateway onbekend",
+      "w.hermes.agents": "Actieve agents",
+      "w.hermes.lastRequest": "Laatste verzoek",
+      "w.hermes.noRequests": "nog geen",
+      "w.hermes.noKey": "Geen Hermes-sleutel op deze computer",
+      "w.hermes.unauthorized": "Hermes heeft de sleutel geweigerd",
+      "w.hermes.unreachable": "De Hermes-gateway is niet bereikbaar"
+    },
+    "catalog": {
+      "Hermes status": "Hermes-status",
+      "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "De lokale Hermes-gateway: de status, actieve agents en de tijd sinds het laatste verzoek. Alleen-lezen; geen berichttekst."
+    }
+  },
+  "pl": {
+    "strings": {
+      "w.hermes.title": "Hermes",
+      "w.hermes.state.running": "Brama działa",
+      "w.hermes.state.unknown": "Stan bramy nieznany",
+      "w.hermes.agents": "Działające agenty",
+      "w.hermes.lastRequest": "Ostatnie żądanie",
+      "w.hermes.noRequests": "jeszcze brak",
+      "w.hermes.noKey": "Brak klucza Hermes na tym komputerze",
+      "w.hermes.unauthorized": "Hermes odrzucił klucz",
+      "w.hermes.unreachable": "Brama Hermes jest nieosiągalna"
+    },
+    "catalog": {
+      "Hermes status": "Stan Hermes",
+      "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "Lokalna brama Hermes: jej stan, działające agenty i czas od ostatniego żądania. Tylko odczyt; bez treści wiadomości."
+    }
+  },
+  "ru": {
+    "strings": {
+      "w.hermes.title": "Hermes",
+      "w.hermes.state.running": "Шлюз работает",
+      "w.hermes.state.unknown": "Состояние шлюза неизвестно",
+      "w.hermes.agents": "Работающие агенты",
+      "w.hermes.lastRequest": "Последний запрос",
+      "w.hermes.noRequests": "пока нет",
+      "w.hermes.noKey": "На этом компьютере нет ключа Hermes",
+      "w.hermes.unauthorized": "Hermes отклонил ключ",
+      "w.hermes.unreachable": "Шлюз Hermes недоступен"
+    },
+    "catalog": {
+      "Hermes status": "Статус Hermes",
+      "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "Локальный шлюз Hermes: его состояние, работающие агенты и время с последнего запроса. Только чтение; текст сообщений не показывается."
+    }
+  },
+  "el": {
+    "strings": {
+      "w.hermes.title": "Hermes",
+      "w.hermes.state.running": "Η πύλη λειτουργεί",
+      "w.hermes.state.unknown": "Άγνωστη κατάσταση πύλης",
+      "w.hermes.agents": "Ενεργοί πράκτορες",
+      "w.hermes.lastRequest": "Τελευταίο αίτημα",
+      "w.hermes.noRequests": "κανένα ακόμα",
+      "w.hermes.noKey": "Δεν υπάρχει κλειδί Hermes σε αυτόν τον υπολογιστή",
+      "w.hermes.unauthorized": "Το Hermes απέρριψε το κλειδί",
+      "w.hermes.unreachable": "Η πύλη Hermes δεν είναι προσβάσιμη"
+    },
+    "catalog": {
+      "Hermes status": "Κατάσταση Hermes",
+      "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "Η τοπική πύλη Hermes: η κατάστασή της, οι ενεργοί πράκτορες και ο χρόνος από το τελευταίο αίτημα. Μόνο ανάγνωση· χωρίς κείμενο μηνυμάτων."
+    }
+  },
+  "vi": {
+    "strings": {
+      "w.hermes.title": "Hermes",
+      "w.hermes.state.running": "Cổng đang chạy",
+      "w.hermes.state.unknown": "Không rõ trạng thái cổng",
+      "w.hermes.agents": "Tác nhân đang chạy",
+      "w.hermes.lastRequest": "Yêu cầu gần nhất",
+      "w.hermes.noRequests": "chưa có",
+      "w.hermes.noKey": "Máy tính này chưa có khóa Hermes",
+      "w.hermes.unauthorized": "Hermes đã từ chối khóa",
+      "w.hermes.unreachable": "Không kết nối được tới cổng Hermes"
+    },
+    "catalog": {
+      "Hermes status": "Trạng thái Hermes",
+      "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "Cổng Hermes cục bộ: trạng thái, số tác nhân đang chạy và thời gian kể từ yêu cầu gần nhất. Chỉ đọc; không có nội dung tin nhắn."
+    }
+  },
+  "zh": {
+    "strings": {
+      "w.hermes.title": "Hermes",
+      "w.hermes.state.running": "网关运行中",
+      "w.hermes.state.unknown": "网关状态未知",
+      "w.hermes.agents": "运行中的代理",
+      "w.hermes.lastRequest": "上次请求",
+      "w.hermes.noRequests": "暂无",
+      "w.hermes.noKey": "此电脑没有 Hermes 密钥",
+      "w.hermes.unauthorized": "Hermes 拒绝了密钥",
+      "w.hermes.unreachable": "无法连接 Hermes 网关"
+    },
+    "catalog": {
+      "Hermes status": "Hermes 状态",
+      "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "本地 Hermes 网关：其状态、运行中的代理，以及距离上次请求的时间。只读；不显示消息内容。"
+    }
+  },
+  "ja": {
+    "strings": {
+      "w.hermes.title": "Hermes",
+      "w.hermes.state.running": "ゲートウェイ稼働中",
+      "w.hermes.state.unknown": "ゲートウェイの状態不明",
+      "w.hermes.agents": "実行中のエージェント",
+      "w.hermes.lastRequest": "最後のリクエスト",
+      "w.hermes.noRequests": "まだありません",
+      "w.hermes.noKey": "このPCにHermesのキーがありません",
+      "w.hermes.unauthorized": "Hermesがキーを拒否しました",
+      "w.hermes.unreachable": "Hermesゲートウェイに接続できません"
+    },
+    "catalog": {
+      "Hermes status": "Hermesの状態",
+      "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "ローカルのHermesゲートウェイ：状態、実行中のエージェント、最後のリクエストからの経過時間。読み取り専用で、メッセージ本文は表示しません。"
+    }
+  },
+  "ko": {
+    "strings": {
+      "w.hermes.title": "Hermes",
+      "w.hermes.state.running": "게이트웨이 실행 중",
+      "w.hermes.state.unknown": "게이트웨이 상태 알 수 없음",
+      "w.hermes.agents": "실행 중인 에이전트",
+      "w.hermes.lastRequest": "마지막 요청",
+      "w.hermes.noRequests": "아직 없음",
+      "w.hermes.noKey": "이 컴퓨터에 Hermes 키가 없습니다",
+      "w.hermes.unauthorized": "Hermes가 키를 거부했습니다",
+      "w.hermes.unreachable": "Hermes 게이트웨이에 연결할 수 없습니다"
+    },
+    "catalog": {
+      "Hermes status": "Hermes 상태",
+      "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "로컬 Hermes 게이트웨이: 상태, 실행 중인 에이전트, 마지막 요청 이후 경과 시간. 읽기 전용이며 메시지 내용은 표시하지 않습니다."
+    }
+  },
+  "id": {
+    "strings": {
+      "w.hermes.title": "Hermes",
+      "w.hermes.state.running": "Gateway berjalan",
+      "w.hermes.state.unknown": "Status gateway tidak diketahui",
+      "w.hermes.agents": "Agen yang berjalan",
+      "w.hermes.lastRequest": "Permintaan terakhir",
+      "w.hermes.noRequests": "belum ada",
+      "w.hermes.noKey": "Tidak ada kunci Hermes di komputer ini",
+      "w.hermes.unauthorized": "Hermes menolak kunci",
+      "w.hermes.unreachable": "Gateway Hermes tidak dapat dijangkau"
+    },
+    "catalog": {
+      "Hermes status": "Status Hermes",
+      "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "Gateway Hermes lokal: statusnya, agen yang berjalan, dan waktu sejak permintaan terakhir. Hanya baca; tanpa isi pesan."
+    }
+  },
+  "th": {
+    "strings": {
+      "w.hermes.title": "Hermes",
+      "w.hermes.state.running": "เกตเวย์ทำงานอยู่",
+      "w.hermes.state.unknown": "ไม่ทราบสถานะเกตเวย์",
+      "w.hermes.agents": "เอเจนต์ที่กำลังทำงาน",
+      "w.hermes.lastRequest": "คำขอล่าสุด",
+      "w.hermes.noRequests": "ยังไม่มี",
+      "w.hermes.noKey": "ไม่มีคีย์ Hermes บนคอมพิวเตอร์นี้",
+      "w.hermes.unauthorized": "Hermes ปฏิเสธคีย์",
+      "w.hermes.unreachable": "เข้าถึงเกตเวย์ Hermes ไม่ได้"
+    },
+    "catalog": {
+      "Hermes status": "สถานะ Hermes",
+      "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "เกตเวย์ Hermes ในเครื่อง: สถานะ เอเจนต์ที่กำลังทำงาน และเวลาตั้งแต่คำขอล่าสุด อ่านอย่างเดียว ไม่แสดงเนื้อหาข้อความ"
+    }
+  },
+  "uk": {
+    "strings": {
+      "w.hermes.title": "Hermes",
+      "w.hermes.state.running": "Шлюз працює",
+      "w.hermes.state.unknown": "Стан шлюзу невідомий",
+      "w.hermes.agents": "Запущені агенти",
+      "w.hermes.lastRequest": "Останній запит",
+      "w.hermes.noRequests": "ще немає",
+      "w.hermes.noKey": "На цьому комп'ютері немає ключа Hermes",
+      "w.hermes.unauthorized": "Hermes відхилив ключ",
+      "w.hermes.unreachable": "Шлюз Hermes недоступний"
+    },
+    "catalog": {
+      "Hermes status": "Стан Hermes",
+      "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "Локальний шлюз Hermes: його стан, запущені агенти та час від останнього запиту. Лише читання; текст повідомлень не показується."
+    }
+  },
+  "hi": {
+    "strings": {
+      "w.hermes.title": "Hermes",
+      "w.hermes.state.running": "गेटवे चल रहा है",
+      "w.hermes.state.unknown": "गेटवे की स्थिति अज्ञात",
+      "w.hermes.agents": "चल रहे एजेंट",
+      "w.hermes.lastRequest": "अंतिम अनुरोध",
+      "w.hermes.noRequests": "अभी तक नहीं",
+      "w.hermes.noKey": "इस कंप्यूटर पर Hermes कुंजी नहीं है",
+      "w.hermes.unauthorized": "Hermes ने कुंजी अस्वीकार की",
+      "w.hermes.unreachable": "Hermes गेटवे तक नहीं पहुँच सकते"
+    },
+    "catalog": {
+      "Hermes status": "Hermes स्थिति",
+      "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "स्थानीय Hermes गेटवे: उसकी स्थिति, चल रहे एजेंट और आखिरी अनुरोध के बाद का समय। केवल पढ़ने के लिए; संदेश का पाठ नहीं दिखता।"
+    }
+  },
+  "cs": {
+    "strings": {
+      "w.hermes.title": "Hermes",
+      "w.hermes.state.running": "Brána běží",
+      "w.hermes.state.unknown": "Stav brány neznámý",
+      "w.hermes.agents": "Běžící agenti",
+      "w.hermes.lastRequest": "Poslední požadavek",
+      "w.hermes.noRequests": "zatím žádný",
+      "w.hermes.noKey": "Na tomto počítači není klíč Hermes",
+      "w.hermes.unauthorized": "Hermes klíč odmítl",
+      "w.hermes.unreachable": "Brána Hermes není dostupná"
+    },
+    "catalog": {
+      "Hermes status": "Stav Hermes",
+      "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "Místní brána Hermes: její stav, běžící agenti a čas od posledního požadavku. Pouze čtení; bez textu zpráv."
+    }
+  },
+  "ar": {
+    "strings": {
+      "w.hermes.title": "Hermes",
+      "w.hermes.state.running": "البوابة تعمل",
+      "w.hermes.state.unknown": "حالة البوابة غير معروفة",
+      "w.hermes.agents": "الوكلاء النشطون",
+      "w.hermes.lastRequest": "آخر طلب",
+      "w.hermes.noRequests": "لا يوجد بعد",
+      "w.hermes.noKey": "لا يوجد مفتاح Hermes على هذا الكمبيوتر",
+      "w.hermes.unauthorized": "رفض Hermes المفتاح",
+      "w.hermes.unreachable": "تعذر الوصول إلى بوابة Hermes"
+    },
+    "catalog": {
+      "Hermes status": "حالة Hermes",
+      "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "بوابة Hermes المحلية: حالتها والوكلاء النشطون والوقت منذ آخر طلب. للقراءة فقط؛ لا يعرض نص الرسائل."
+    }
+  },
+  "zh-Hant": {
+    "strings": {
+      "w.hermes.title": "Hermes",
+      "w.hermes.state.running": "閘道運行中",
+      "w.hermes.state.unknown": "閘道狀態未知",
+      "w.hermes.agents": "執行中的代理",
+      "w.hermes.lastRequest": "上次請求",
+      "w.hermes.noRequests": "尚無",
+      "w.hermes.noKey": "這台電腦沒有 Hermes 金鑰",
+      "w.hermes.unauthorized": "Hermes 拒絕了金鑰",
+      "w.hermes.unreachable": "無法連線到 Hermes 閘道"
+    },
+    "catalog": {
+      "Hermes status": "Hermes 狀態",
+      "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "本機 Hermes 閘道：其狀態、執行中的代理，以及距離上次請求的時間。唯讀；不顯示訊息內容。"
+    }
   }
 }));
