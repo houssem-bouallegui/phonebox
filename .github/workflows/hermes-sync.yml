@@ -7,8 +7,8 @@ name: hermes-sync
 
 on:
   schedule:
-    # 02:00 UTC is 03:00 in Tunisia (UTC+1 all year, no daylight saving).
-    - cron: "0 2 * * *"
+    # Hourly: GitHub cannot notify us when the official repo publishes a release, so we poll.
+    - cron: "0 * * * *"
   workflow_dispatch:
     inputs:
       publish:
@@ -90,6 +90,33 @@ jobs:
       # A plain push, not a force: it fails if staging moved since the merge started.
       - name: Fast-forward staging
         run: git push origin refs/remotes/origin/sync-candidate:refs/heads/staging
+
+  # Publishes a fork release for the official latest release, once. The fork's own release.yml runs
+  # its checks again before it publishes. Runs only when staging already holds upstream's code: either
+  # it was merged and tested above, or it was already up to date.
+  release:
+    name: Publish the official latest release on the fork
+    needs: [merge, test-agent, build-apk, publish]
+    if: >-
+      always() && needs.merge.result == 'success' &&
+      (needs.merge.outputs.status == 'uptodate' ||
+       (needs.merge.outputs.status == 'merged' && needs.test-agent.result == 'success' &&
+        needs.build-apk.result == 'success' && needs.publish.result == 'success'))
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Dispatch release.yml when the fork has no release for the latest official tag
+        run: |
+          tag=$(gh api repos/ersinkoc/phonebox/releases/latest --jq .tag_name)
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "fork already has a release $tag (draft or published); nothing to do"
+            exit 0
+          fi
+          echo "new official release $tag: publishing a fork release from staging"
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref staging -f draft=false
 
   report:
     name: Report a blocked sync
