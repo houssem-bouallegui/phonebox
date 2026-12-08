@@ -1,0 +1,13 @@
+{
+  "status": "ok",
+  "gateway_state": "running",
+  "active_agents": 1,
+  "gateway_busy": true,
+  "updated_at": "2026-12-08T16:53:37.869689+00:00",
+  "platform": "hermes-agent",
+  "version": "1.0.0",
+  "api_server": {
+    "last_request_at": null,
+    "active_runs": 0
+  }
+}

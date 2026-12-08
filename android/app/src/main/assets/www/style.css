@@ -1932,6 +1932,15 @@ html.beat-4 .w-onair.on .oa-sign { box-shadow: 0 0 34px rgba(239, 68, 68, .9); }
 .aq-chips { display: flex; gap: 5px; flex-wrap: wrap; overflow: hidden; max-height: 24px; }
 @container (max-height: 100px) { .w-air .aq-chips { display: none; } }
 
+/* ---------- Hermes status (widgets/hermes-status.js): the gateway's state and its running agents ---------- */
+.w-hermes-status { padding: 9px 12px; display: flex; flex-direction: column; gap: 6px; }
+.hs-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.hs-state { font-weight: 700; font-size: 15px; }
+.hs-state.ok { color: var(--ok); }
+.hs-state.warn { color: var(--err); }
+.hs-row { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); }
+.hs-row b { color: var(--text); font-variant-numeric: tabular-nums; }
+
 /* ---------- GitHub stars (widgets/github-stars.js): a row per repository; rows that don't fit are left out whole ---------- */
 .w-github-stars { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
 .gs-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }

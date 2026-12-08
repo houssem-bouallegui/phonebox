@@ -851,6 +851,21 @@ app.MapGet("/api/klipper", (KlipperMonitor klipper, ConfigStore cfg) =>
 // on an enabled page lists it
 app.MapGet("/api/github-stars", (GitHubStars stars, ConfigStore cfg) =>
     Results.Json(new { repos = stars.Snapshot(cfg.Get()), at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }));
+// Hermes status widget: the local gateway's state, running agents and last API request (read-only). The key is read here
+// from Hermes's .env and never leaves this computer.
+app.MapGet("/api/hermes-status", async (CancellationToken ct) =>
+{
+    var key = HermesStatus.ReadApiKey(HermesStatus.EnvPath);
+    var s = key is null
+        ? HermesStatusSnapshot.Unavailable("no_key")
+        : await HermesStatus.FetchAsync(HermesStatus.Http, HermesStatus.BaseUrl, key, ct);
+    return Results.Json(new
+    {
+        s.Available, s.Reason, s.GatewayState, s.ActiveAgents, s.GatewayBusy,
+        lastRequestAt = s.LastRequestAt?.ToUnixTimeMilliseconds(),
+        at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+    });
+});
 app.MapPost("/api/klipper/test", async (KlipperPrinter body, ConfigStore cfg, CancellationToken ct) =>
     Results.Json(await KlipperMonitor.TestTypedAsync(body, cfg.Get().Klipper, ct)));
 // Bambu Lab printers: each printer's name, the connection's state and its last report, for the Bambu printer widget (never
