@@ -1,0 +1,107 @@
+name: hermes-sync
+
+# Merges the official PhoneBox main into the fork's staging every day.
+# The merge is built on a candidate branch first; staging only moves when the tests pass.
+# Runs from the default branch. Until the default branch is staging, start it by hand:
+#   gh workflow run hermes-sync.yml --ref staging -f publish=false
+
+on:
+  schedule:
+    # 02:00 UTC is 03:00 in Tunisia (UTC+1 all year, no daylight saving).
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Move staging to the candidate when the tests pass (off = test only)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  merge:
+    name: Merge upstream into the candidate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      status: ${{ steps.sync.outputs.status }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Merge
+        id: sync
+        run: python3 tools/sync-upstream.py --push
+
+  test-agent:
+    name: Agent tests (candidate)
+    needs: merge
+    if: needs.merge.outputs.status == 'merged'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: sync-candidate
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Unit tests
+        run: dotnet test agent/PhoneBox.Agent.Tests --nologo
+
+  build-apk:
+    name: Android build and checks (candidate)
+    needs: merge
+    if: needs.merge.outputs.status == 'merged'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: sync-candidate
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - name: Lint, debug APK, unit tests
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew lintDebug assembleDebug testDebugUnitTest --no-daemon --console=plain
+      - name: Stream and bridge checks
+        run: |
+          python3 tools/test-agent-stream.py
+          python3 tools/test-bridge-checks.py
+
+  publish:
+    name: Publish candidate to staging
+    needs: [merge, test-agent, build-apk]
+    if: needs.merge.outputs.status == 'merged' && (github.event_name == 'schedule' || inputs.publish == true)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # A plain push, not a force: it fails if staging moved since the merge started.
+      - name: Fast-forward staging
+        run: git push origin refs/remotes/origin/sync-candidate:refs/heads/staging
+
+  report:
+    name: Report a blocked sync
+    needs: [merge, test-agent, build-apk, publish]
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "Upstream sync blocked ($(date -u +%F))" \
+            --body "The daily upstream sync did not reach staging. Staging was not changed. Run: $RUN_URL"
