@@ -1,4 +1,4 @@
-package net.oxog.phonebox.deskpanel.hermes
+package net.oxog.phonebox.deskpanel
 
 import android.annotation.SuppressLint
 import android.content.ContentProvider
