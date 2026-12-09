@@ -1938,6 +1938,9 @@ html.beat-4 .w-onair.on .oa-sign { box-shadow: 0 0 34px rgba(239, 68, 68, .9); }
 .hs-state { font-weight: 700; font-size: 15px; }
 .hs-state.ok { color: var(--ok); }
 .hs-state.warn { color: var(--err); }
+.hs-state.busy { animation: hsPulse 1.4s ease-in-out infinite; }
+@keyframes hsPulse { 50% { opacity: 0.55; } }
+.hs-busy, .hs-checked { color: var(--muted); font-size: 12px; }
 .hs-row { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); }
 .hs-row b { color: var(--text); font-variant-numeric: tabular-nums; }
 

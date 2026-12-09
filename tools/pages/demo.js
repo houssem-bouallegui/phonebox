@@ -1020,6 +1020,10 @@
         ],
       } });
     }
+    // Hermes status: running and idle unless a test sets the fields it needs in localStorage 'pb-demo-hermes'.
+    if (path === '/api/hermes-status') {
+      return json({ available: true, reason: null, gatewayState: 'running', activeAgents: 1, gatewayBusy: false, lastRequestAt: null, at: Date.now(), ...(store.get('pb-demo-hermes', null) || {}) });
+    }
     // GitHub stars: the counts the agent would read for the repositories the GitHub stars widgets list, made up from
     // each name (never a request). A name with "missing" is not found, one with "new" has no earlier count yet.
     if (path === '/api/github-stars') {

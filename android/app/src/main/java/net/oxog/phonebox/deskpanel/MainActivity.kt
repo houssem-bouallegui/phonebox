@@ -1135,6 +1135,14 @@ class MainActivity : Activity(), SensorEventListener {
         fun phoneMediaControl(key: String, action: String, ms: Double): Boolean =
             ok(key) && phoneMediaOn() && PhoneMediaMonitor.control(action, if (ms.isFinite()) ms.toLong() else 0L)
 
+        /** The Hermes widget's notice that the gateway went down or came back (text is shown as is, capped). */
+        @JavascriptInterface
+        fun hermesNotice(key: String, text: String): Boolean {
+            if (!ok(key)) return false
+            HermesNotice.post(applicationContext, text.take(200))
+            return true
+        }
+
         @JavascriptInterface
         fun trackpad(key: String, type: String, dx: Float, dy: Float, delta: Float) {
             if (!ok(key) || type !in validTrackpadTypes) return
