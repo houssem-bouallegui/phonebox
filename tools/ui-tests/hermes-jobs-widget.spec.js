@@ -17,6 +17,12 @@ async function open(page, jobs = null) {
   await page.reload();
 }
 
+test('the card title is not clipped at the left edge', async ({ page }) => {
+  await open(page);
+  const pad = await page.locator('.w-hermes-jobs').evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
+  expect(pad).toBeGreaterThanOrEqual(8);
+});
+
 test('the card lists each job with its state and schedule', async ({ page }) => {
   await open(page);
   await expect(page.locator('.w-hermes-jobs .hjb-row')).toHaveCount(2);

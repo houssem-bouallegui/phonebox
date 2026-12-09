@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.10.21 — 2026-12-09
+
+- **Hermes status card**: shows whether the local Hermes gateway is running, how many agents are active, and when it last answered. The phone notifies only when the gateway's own state changes. The API key stays on the PC.
+- **Hermes sessions card**: the active model, the five newest sessions (metadata only), and approximate tokens today and yesterday.
+- **Hermes scheduled jobs card**: each job's state, schedule and run times. Job names, prompts and error text are never sent to the phone.
+- **Card titles** on the Hermes sessions and jobs cards are no longer clipped at the left edge.
+
 ## 0.10.20 — 2026-12-08
 
 - **Microphone widget (#1408, #1423)**: added a mute-only layout to the Microphone widget.

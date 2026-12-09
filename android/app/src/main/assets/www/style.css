@@ -1933,7 +1933,7 @@ html.beat-4 .w-onair.on .oa-sign { box-shadow: 0 0 34px rgba(239, 68, 68, .9); }
 @container (max-height: 100px) { .w-air .aq-chips { display: none; } }
 
 /* ---------- Hermes status (widgets/hermes-status.js): the gateway's state and its running agents ---------- */
-.w-hermes-status { padding: 9px 12px; display: flex; flex-direction: column; gap: 6px; }
+.w-hermes-status, .w-hermes-sessions, .w-hermes-jobs { padding: 9px 12px; display: flex; flex-direction: column; gap: 6px; }
 .hs-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 .hs-state { font-weight: 700; font-size: 15px; }
 .hs-state.ok { color: var(--ok); }
