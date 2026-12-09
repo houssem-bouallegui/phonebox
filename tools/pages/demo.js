@@ -1020,6 +1020,10 @@
         ],
       } });
     }
+    // Hermes answers fail with a 500 while a test sets 'pb-demo-fail-hermes' (a refresh that did not reach the gateway).
+    if (path.startsWith('/api/hermes-') && store.get('pb-demo-fail-hermes', false)) return json({ error: 'gateway down' }, 500);
+    // 'pb-demo-hang-hermes' leaves a Hermes answer pending, so the widget's own deadline is what ends the wait.
+    if (path.startsWith('/api/hermes-') && store.get('pb-demo-hang-hermes', false)) return new Promise(() => {});
     // Hermes scheduled jobs: two jobs, status only; tests override via localStorage 'pb-demo-jobs'.
     if (path === '/api/hermes-jobs') {
       return json({ available: true, reason: null, at: Date.now(), jobs: [

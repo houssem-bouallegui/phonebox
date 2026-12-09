@@ -30,6 +30,7 @@ OWNED = {
     "agent/PhoneBox.Agent.Tests/HermesJobsTests.cs",
     "android/app/src/main/assets/www/widgets/hermes-sessions.js",
     "android/app/src/main/assets/www/widgets/hermes-jobs.js",
+    "android/app/src/main/assets/www/widgets/hermes-common.js",
 }
 STOP = {
     "android/app/src/main/AndroidManifest.xml",

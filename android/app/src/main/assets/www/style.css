@@ -1950,6 +1950,11 @@ html.beat-4 .w-onair.on .oa-sign { box-shadow: 0 0 34px rgba(239, 68, 68, .9); }
 .hjb-meta { color: var(--muted); font-size: 12px; }
 .hs-row { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); }
 .hs-row b { color: var(--text); font-variant-numeric: tabular-nums; }
+.hs-stale, .hsn-stale, .hjb-stale { color: var(--muted); font-size: 12px; font-style: italic; }
+.hsn-checked, .hsn-note, .hjb-checked { color: var(--muted); font-size: 12px; }
+.hjb-num { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.hjb-row.warn .hjb-meta { color: var(--err); }
+.hjb-row.off { opacity: .55; }
 
 /* ---------- GitHub stars (widgets/github-stars.js): a row per repository; rows that don't fit are left out whole ---------- */
 .w-github-stars { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }

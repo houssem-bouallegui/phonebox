@@ -1,6 +1,7 @@
 import { ago, api, bridge, fmtHM, h, t } from '../main.js';
 import { W } from '../registry.js';
 import { every } from './helpers.js';
+import { failKind, failText, reasonText, staleLine } from './hermes-common.js';
 
 // ---------------------------------------------------------------- Hermes status: the local Hermes gateway's state
 // The agent asks the Hermes gateway on this computer (read-only) and the widget reads /api/hermes-status: the state,
@@ -13,7 +14,8 @@ W['hermes-status'] = {
     box.append(h('div', 'w-title', t('w.hermes.title')));
     const body = h('div', 'hs-body');
     box.append(body);
-    const load = () => api('/hermes-status', 'GET', 8000).then((r) => { data = r; failed = false; }, () => { failed = true; return false; });
+    // A failed refresh keeps the last good reading (data is only replaced by a good answer) and marks it stale.
+    const load = () => api('/hermes-status', 'GET', 8000).then((r) => { data = r; failed = false; }, (e) => { failed = failKind(e); return false; });
     // One phone notice when the gateway's own reported state changes between running and not running. Only an answer
     // that reports the gateway counts: a failed request, a missing key or an unreachable gateway is not a gateway change.
     // The first reported state is not a change.
@@ -28,8 +30,9 @@ W['hermes-status'] = {
       const key = JSON.stringify([data, failed]);
       if (key === lastKey) return;
       lastKey = key;
-      if (failed || !data) { body.replaceChildren(h('div', 'empty', t(failed ? 'w.unavailable' : 'w.loading'))); return; }
-      if (!data.available) { body.replaceChildren(h('div', 'empty', t('w.hermes.' + (data.reason === 'no_key' ? 'noKey' : data.reason === 'unauthorized' ? 'unauthorized' : 'unreachable')))); return; }
+      if (!data) { body.replaceChildren(h('div', 'empty', (failed ? failText(failed) : t('w.loading')))); return; }
+      const stale = failed ? [staleLine('hs-stale', data.at)] : [];
+      if (!data.available) { body.replaceChildren(h('div', 'empty', reasonText(data.reason)), ...stale); return; }
       const state = data.gatewayState === 'running' ? 'ok' : 'warn';
       body.replaceChildren(
         h('div', 'hs-state ' + state + (data.gatewayBusy ? ' busy' : ''), t('w.hermes.state.' + (data.gatewayState || 'unknown'))),
@@ -37,6 +40,7 @@ W['hermes-status'] = {
         h('div', 'hs-row', h('span', null, t('w.hermes.lastRequest')), h('b', null, data.lastRequestAt ? ago(data.lastRequestAt) : t('w.hermes.noRequests'))),
         ...(data.gatewayBusy ? [h('div', 'hs-busy', t('w.hermes.busy'))] : []),
         h('div', 'hs-checked', t('w.hermes.checked') + ' ' + (data.at ? fmtHM(new Date(data.at)) : '')),
+        ...stale,
       );
     };
     // The timer keeps its interval; a tap checks now (the timer's own throttle would ignore it).

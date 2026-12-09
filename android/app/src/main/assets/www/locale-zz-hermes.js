@@ -4,6 +4,12 @@
 window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
   "en": {
     "strings": {
+      "w.hermes.stale": "Showing the last good reading · checked",
+      "w.hermes.timeout": "The gateway did not answer in time",
+      "w.hermes.jobNumber": "Job",
+      "w.hermes.lastRun": "Last run",
+      "w.hermes.gatewayError": "Gateway error",
+      "w.hermes.tokensNote": "Approximate: totals cover the newest 100 sessions.",
       "w.hermes.title": "Hermes",
       "w.hermes.state.running": "Gateway running",
       "w.hermes.state.unknown": "Gateway state unknown",
@@ -30,6 +36,12 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "tr": {
     "strings": {
+      "w.hermes.stale": "Son başarılı okuma gösteriliyor · denetlendi",
+      "w.hermes.timeout": "Ağ geçidi zamanında yanıt vermedi",
+      "w.hermes.jobNumber": "Görev",
+      "w.hermes.lastRun": "Son çalışma",
+      "w.hermes.gatewayError": "Ağ geçidi hatası",
+      "w.hermes.tokensNote": "Yaklaşık: toplamlar en yeni 100 oturumu kapsar.",
       "w.hermes.title": "Hermes",
       "w.hermes.state.running": "Ağ geçidi çalışıyor",
       "w.hermes.state.unknown": "Ağ geçidi durumu bilinmiyor",
@@ -64,6 +76,12 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "de": {
     "strings": {
+      "w.hermes.stale": "Letzter gültiger Stand · geprüft",
+      "w.hermes.timeout": "Der Gateway hat nicht rechtzeitig geantwortet",
+      "w.hermes.jobNumber": "Aufgabe",
+      "w.hermes.lastRun": "Letzter Lauf",
+      "w.hermes.gatewayError": "Gateway-Fehler",
+      "w.hermes.tokensNote": "Ungefähr: Summen umfassen die neuesten 100 Sitzungen.",
       "w.hermes.title": "Hermes",
       "w.hermes.state.running": "Gateway läuft",
       "w.hermes.state.unknown": "Gateway-Status unbekannt",
@@ -98,6 +116,12 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "fr": {
     "strings": {
+      "w.hermes.stale": "Dernière lecture valide · vérifié",
+      "w.hermes.timeout": "La passerelle n'a pas répondu à temps",
+      "w.hermes.jobNumber": "Tâche",
+      "w.hermes.lastRun": "Dernière exécution",
+      "w.hermes.gatewayError": "Erreur de passerelle",
+      "w.hermes.tokensNote": "Approximatif : les totaux couvrent les 100 sessions les plus récentes.",
       "w.hermes.title": "Hermes",
       "w.hermes.state.running": "Passerelle active",
       "w.hermes.state.unknown": "État de la passerelle inconnu",
@@ -132,6 +156,12 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "es": {
     "strings": {
+      "w.hermes.stale": "Última lectura válida · comprobado",
+      "w.hermes.timeout": "La pasarela no respondió a tiempo",
+      "w.hermes.jobNumber": "Tarea",
+      "w.hermes.lastRun": "Última ejecución",
+      "w.hermes.gatewayError": "Error de la pasarela",
+      "w.hermes.tokensNote": "Aproximado: los totales cubren las 100 sesiones más recientes.",
       "w.hermes.title": "Hermes",
       "w.hermes.state.running": "Pasarela en marcha",
       "w.hermes.state.unknown": "Estado de la pasarela desconocido",
@@ -166,6 +196,12 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "it": {
     "strings": {
+      "w.hermes.stale": "Ultima lettura valida · controllato",
+      "w.hermes.timeout": "Il gateway non ha risposto in tempo",
+      "w.hermes.jobNumber": "Attività",
+      "w.hermes.lastRun": "Ultima esecuzione",
+      "w.hermes.gatewayError": "Errore del gateway",
+      "w.hermes.tokensNote": "Approssimativo: i totali coprono le 100 sessioni più recenti.",
       "w.hermes.title": "Hermes",
       "w.hermes.state.running": "Gateway in esecuzione",
       "w.hermes.state.unknown": "Stato del gateway sconosciuto",
@@ -200,6 +236,12 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "pt": {
     "strings": {
+      "w.hermes.stale": "Última leitura válida · verificado",
+      "w.hermes.timeout": "O gateway não respondeu a tempo",
+      "w.hermes.jobNumber": "Tarefa",
+      "w.hermes.lastRun": "Última execução",
+      "w.hermes.gatewayError": "Erro do gateway",
+      "w.hermes.tokensNote": "Aproximado: os totais cobrem as 100 sessões mais recentes.",
       "w.hermes.title": "Hermes",
       "w.hermes.state.running": "Gateway em execução",
       "w.hermes.state.unknown": "Estado do gateway desconhecido",
@@ -234,6 +276,12 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "pt-BR": {
     "strings": {
+      "w.hermes.stale": "Última leitura válida · verificado",
+      "w.hermes.timeout": "O gateway não respondeu a tempo",
+      "w.hermes.jobNumber": "Tarefa",
+      "w.hermes.lastRun": "Última execução",
+      "w.hermes.gatewayError": "Erro do gateway",
+      "w.hermes.tokensNote": "Aproximado: os totais cobrem as 100 sessões mais recentes.",
       "w.hermes.title": "Hermes",
       "w.hermes.state.running": "Gateway em execução",
       "w.hermes.state.unknown": "Estado do gateway desconhecido",
@@ -268,6 +316,12 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "ro": {
     "strings": {
+      "w.hermes.stale": "Ultima citire validă · verificat",
+      "w.hermes.timeout": "Gateway-ul nu a răspuns la timp",
+      "w.hermes.jobNumber": "Sarcină",
+      "w.hermes.lastRun": "Ultima rulare",
+      "w.hermes.gatewayError": "Eroare gateway",
+      "w.hermes.tokensNote": "Aproximativ: totalurile acoperă cele mai noi 100 de sesiuni.",
       "w.hermes.title": "Hermes",
       "w.hermes.state.running": "Gateway în funcțiune",
       "w.hermes.state.unknown": "Starea gateway-ului necunoscută",
@@ -302,6 +356,12 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "nl": {
     "strings": {
+      "w.hermes.stale": "Laatste geldige meting · gecontroleerd",
+      "w.hermes.timeout": "De gateway reageerde niet op tijd",
+      "w.hermes.jobNumber": "Taak",
+      "w.hermes.lastRun": "Laatste uitvoering",
+      "w.hermes.gatewayError": "Gatewayfout",
+      "w.hermes.tokensNote": "Geschat: totalen gelden voor de laatste 100 sessies.",
       "w.hermes.title": "Hermes",
       "w.hermes.state.running": "Gateway actief",
       "w.hermes.state.unknown": "Status van gateway onbekend",
@@ -336,6 +396,12 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "pl": {
     "strings": {
+      "w.hermes.stale": "Ostatni poprawny odczyt · sprawdzono",
+      "w.hermes.timeout": "Brama nie odpowiedziała na czas",
+      "w.hermes.jobNumber": "Zadanie",
+      "w.hermes.lastRun": "Ostatnie uruchomienie",
+      "w.hermes.gatewayError": "Błąd bramy",
+      "w.hermes.tokensNote": "Przybliżone: sumy obejmują 100 najnowszych sesji.",
       "w.hermes.title": "Hermes",
       "w.hermes.state.running": "Brama działa",
       "w.hermes.state.unknown": "Stan bramy nieznany",
@@ -370,6 +436,12 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "ru": {
     "strings": {
+      "w.hermes.stale": "Последние верные данные · проверено",
+      "w.hermes.timeout": "Шлюз не ответил вовремя",
+      "w.hermes.jobNumber": "Задача",
+      "w.hermes.lastRun": "Последний запуск",
+      "w.hermes.gatewayError": "Ошибка шлюза",
+      "w.hermes.tokensNote": "Примерно: суммы за последние 100 сеансов.",
       "w.hermes.title": "Hermes",
       "w.hermes.state.running": "Шлюз работает",
       "w.hermes.state.unknown": "Состояние шлюза неизвестно",
@@ -404,6 +476,12 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "el": {
     "strings": {
+      "w.hermes.stale": "Τελευταία έγκυρη μέτρηση · ελέγχθηκε",
+      "w.hermes.timeout": "Η πύλη δεν απάντησε εγκαίρως",
+      "w.hermes.jobNumber": "Εργασία",
+      "w.hermes.lastRun": "Τελευταία εκτέλεση",
+      "w.hermes.gatewayError": "Σφάλμα πύλης",
+      "w.hermes.tokensNote": "Κατά προσέγγιση: τα σύνολα καλύπτουν τις 100 πιο πρόσφατες συνεδρίες.",
       "w.hermes.title": "Hermes",
       "w.hermes.state.running": "Η πύλη λειτουργεί",
       "w.hermes.state.unknown": "Άγνωστη κατάσταση πύλης",
@@ -438,6 +516,12 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "vi": {
     "strings": {
+      "w.hermes.stale": "Hiển thị lần đọc hợp lệ gần nhất · kiểm tra lúc",
+      "w.hermes.timeout": "Cổng không phản hồi kịp thời",
+      "w.hermes.jobNumber": "Tác vụ",
+      "w.hermes.lastRun": "Lần chạy gần nhất",
+      "w.hermes.gatewayError": "Lỗi cổng",
+      "w.hermes.tokensNote": "Ước tính: tổng cộng tính 100 phiên gần nhất.",
       "w.hermes.title": "Hermes",
       "w.hermes.state.running": "Cổng đang chạy",
       "w.hermes.state.unknown": "Không rõ trạng thái cổng",
@@ -472,6 +556,12 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "zh": {
     "strings": {
+      "w.hermes.stale": "显示上次有效读数 · 检查于",
+      "w.hermes.timeout": "网关未及时响应",
+      "w.hermes.jobNumber": "任务",
+      "w.hermes.lastRun": "上次运行",
+      "w.hermes.gatewayError": "网关错误",
+      "w.hermes.tokensNote": "约数：合计仅含最近 100 个会话。",
       "w.hermes.title": "Hermes",
       "w.hermes.state.running": "网关运行中",
       "w.hermes.state.unknown": "网关状态未知",
@@ -506,6 +596,12 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "ja": {
     "strings": {
+      "w.hermes.stale": "前回の有効な値を表示 · 確認",
+      "w.hermes.timeout": "ゲートウェイが時間内に応答しませんでした",
+      "w.hermes.jobNumber": "ジョブ",
+      "w.hermes.lastRun": "前回実行",
+      "w.hermes.gatewayError": "ゲートウェイエラー",
+      "w.hermes.tokensNote": "概算：合計は直近100セッションのみ。",
       "w.hermes.title": "Hermes",
       "w.hermes.state.running": "ゲートウェイ稼働中",
       "w.hermes.state.unknown": "ゲートウェイの状態不明",
@@ -540,6 +636,12 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "ko": {
     "strings": {
+      "w.hermes.stale": "마지막 정상 값 표시 · 확인",
+      "w.hermes.timeout": "게이트웨이가 제시간에 응답하지 않았습니다",
+      "w.hermes.jobNumber": "작업",
+      "w.hermes.lastRun": "마지막 실행",
+      "w.hermes.gatewayError": "게이트웨이 오류",
+      "w.hermes.tokensNote": "근사치: 합계는 최근 100개 세션 기준입니다.",
       "w.hermes.title": "Hermes",
       "w.hermes.state.running": "게이트웨이 실행 중",
       "w.hermes.state.unknown": "게이트웨이 상태 알 수 없음",
@@ -574,6 +676,12 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "id": {
     "strings": {
+      "w.hermes.stale": "Menampilkan data valid terakhir · diperiksa",
+      "w.hermes.timeout": "Gateway tidak merespons tepat waktu",
+      "w.hermes.jobNumber": "Tugas",
+      "w.hermes.lastRun": "Terakhir dijalankan",
+      "w.hermes.gatewayError": "Kesalahan gateway",
+      "w.hermes.tokensNote": "Perkiraan: total mencakup 100 sesi terbaru.",
       "w.hermes.title": "Hermes",
       "w.hermes.state.running": "Gateway berjalan",
       "w.hermes.state.unknown": "Status gateway tidak diketahui",
@@ -608,6 +716,12 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "th": {
     "strings": {
+      "w.hermes.stale": "แสดงค่าที่ใช้ได้ล่าสุด · ตรวจเมื่อ",
+      "w.hermes.timeout": "เกตเวย์ไม่ตอบกลับทันเวลา",
+      "w.hermes.jobNumber": "งาน",
+      "w.hermes.lastRun": "รันล่าสุด",
+      "w.hermes.gatewayError": "ข้อผิดพลาดของเกตเวย์",
+      "w.hermes.tokensNote": "โดยประมาณ: ยอดรวมครอบคลุม 100 เซสชันล่าสุด",
       "w.hermes.title": "Hermes",
       "w.hermes.state.running": "เกตเวย์ทำงานอยู่",
       "w.hermes.state.unknown": "ไม่ทราบสถานะเกตเวย์",
@@ -642,6 +756,12 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "uk": {
     "strings": {
+      "w.hermes.stale": "Показано останні дійсні дані · перевірено",
+      "w.hermes.timeout": "Шлюз не відповів вчасно",
+      "w.hermes.jobNumber": "Завдання",
+      "w.hermes.lastRun": "Останній запуск",
+      "w.hermes.gatewayError": "Помилка шлюзу",
+      "w.hermes.tokensNote": "Приблизно: суми охоплюють 100 останніх сеансів.",
       "w.hermes.title": "Hermes",
       "w.hermes.state.running": "Шлюз працює",
       "w.hermes.state.unknown": "Стан шлюзу невідомий",
@@ -676,6 +796,12 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "hi": {
     "strings": {
+      "w.hermes.stale": "अंतिम मान्य रीडिंग दिख रही है · जाँचा गया",
+      "w.hermes.timeout": "गेटवे समय पर जवाब नहीं दे पाया",
+      "w.hermes.jobNumber": "कार्य",
+      "w.hermes.lastRun": "अंतिम रन",
+      "w.hermes.gatewayError": "गेटवे त्रुटि",
+      "w.hermes.tokensNote": "अनुमानित: कुल योग नवीनतम 100 सत्रों का है।",
       "w.hermes.title": "Hermes",
       "w.hermes.state.running": "गेटवे चल रहा है",
       "w.hermes.state.unknown": "गेटवे की स्थिति अज्ञात",
@@ -710,6 +836,12 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "cs": {
     "strings": {
+      "w.hermes.stale": "Zobrazen poslední platný údaj · zkontrolováno",
+      "w.hermes.timeout": "Brána neodpověděla včas",
+      "w.hermes.jobNumber": "Úloha",
+      "w.hermes.lastRun": "Poslední spuštění",
+      "w.hermes.gatewayError": "Chyba brány",
+      "w.hermes.tokensNote": "Přibližně: součty pokrývají 100 nejnovějších relací.",
       "w.hermes.title": "Hermes",
       "w.hermes.state.running": "Brána běží",
       "w.hermes.state.unknown": "Stav brány neznámý",
@@ -744,6 +876,12 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "ar": {
     "strings": {
+      "w.hermes.stale": "عرض آخر قراءة صالحة · تم الفحص",
+      "w.hermes.timeout": "لم يستجب الخادم الوسيط في الوقت المحدد",
+      "w.hermes.jobNumber": "مهمة",
+      "w.hermes.lastRun": "آخر تشغيل",
+      "w.hermes.gatewayError": "خطأ في البوابة",
+      "w.hermes.tokensNote": "تقريبي: المجاميع تشمل أحدث 100 جلسة.",
       "w.hermes.title": "Hermes",
       "w.hermes.state.running": "البوابة تعمل",
       "w.hermes.state.unknown": "حالة البوابة غير معروفة",
@@ -778,6 +916,12 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "zh-Hant": {
     "strings": {
+      "w.hermes.stale": "顯示上次有效讀數 · 檢查於",
+      "w.hermes.timeout": "閘道未及時回應",
+      "w.hermes.jobNumber": "工作",
+      "w.hermes.lastRun": "上次執行",
+      "w.hermes.gatewayError": "閘道錯誤",
+      "w.hermes.tokensNote": "約數：合計僅含最近 100 個工作階段。",
       "w.hermes.title": "Hermes",
       "w.hermes.state.running": "閘道運行中",
       "w.hermes.state.unknown": "閘道狀態未知",
