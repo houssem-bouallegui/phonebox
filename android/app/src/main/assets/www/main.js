@@ -27,6 +27,7 @@ import './widgets/slack.js';
 import './widgets/klipper.js';
 import './widgets/github-stars.js';
 import './widgets/hermes-status.js';
+import './widgets/hermes-sessions.js';
 import './widgets/bambu.js';
 import './widgets/octoprint.js';
 import './widgets/websites.js';

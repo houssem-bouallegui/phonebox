@@ -866,6 +866,21 @@ app.MapGet("/api/hermes-status", async (CancellationToken ct) =>
         at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
     });
 });
+// The Hermes sessions widget: the newest five sessions (model, source, start time) and the newest session's model. Metadata
+// only; the key stays on the PC.
+app.MapGet("/api/hermes-sessions", async (CancellationToken ct) =>
+{
+    var key = HermesStatus.ReadApiKey(HermesStatus.EnvPath);
+    var s = key is null
+        ? HermesSessionsSnapshot.Unavailable("no_key")
+        : await HermesSessions.FetchAsync(HermesStatus.Http, HermesStatus.BaseUrl, key, 5, ct);
+    return Results.Json(new
+    {
+        s.Available, s.Reason, activeModel = s.ActiveModel,
+        recent = s.Recent.Take(5).Select(r => new { r.Model, r.Source, startedAt = (long)(r.StartedAt * 1000) }),
+        at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+    });
+});
 app.MapPost("/api/klipper/test", async (KlipperPrinter body, ConfigStore cfg, CancellationToken ct) =>
     Results.Json(await KlipperMonitor.TestTypedAsync(body, cfg.Get().Klipper, ct)));
 // Bambu Lab printers: each printer's name, the connection's state and its last report, for the Bambu printer widget (never

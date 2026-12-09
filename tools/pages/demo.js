@@ -1020,6 +1020,12 @@
         ],
       } });
     }
+    // Hermes sessions: two sessions, metadata only; tests override via localStorage 'pb-demo-sessions'.
+    if (path === '/api/hermes-sessions') {
+      return json({ available: true, reason: null, activeModel: 'model-x', at: Date.now(), recent: [
+        { model: 'model-x', source: 'desktop', startedAt: Date.now() - 3600_000 },
+        { model: 'model-y', source: 'local', startedAt: Date.now() - 7200_000 }], ...(store.get('pb-demo-sessions', null) || {}) });
+    }
     // Hermes status: running and idle unless a test sets the fields it needs in localStorage 'pb-demo-hermes'.
     if (path === '/api/hermes-status') {
       return json({ available: true, reason: null, gatewayState: 'running', activeAgents: 1, gatewayBusy: false, lastRequestAt: null, at: Date.now(), ...(store.get('pb-demo-hermes', null) || {}) });

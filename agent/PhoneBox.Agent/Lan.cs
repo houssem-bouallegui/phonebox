@@ -167,6 +167,7 @@ public static class Lan
         || path == "/api/github-stars"
         // the Hermes status widget: the gateway's state, running agents and last request time (read-only; no message text)
         || path == "/api/hermes-status"
+        || path == "/api/hermes-sessions"
         // the Bambu printer widget: the printers' names, connection states and reports (read-only; /api/bambu/test stays local)
         || path == "/api/bambu"
         // the OctoPrint printer widget: the printers' names, connection states and print states (read-only; /api/octoprint/test stays local)
