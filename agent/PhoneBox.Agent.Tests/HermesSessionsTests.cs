@@ -55,4 +55,33 @@ public class HermesSessionsTests
         Assert.Empty(snap.Recent);
         Assert.Null(snap.ActiveModel);
     }
+
+    // Tunis is a fixed UTC+1 zone with no DST, so "today" starts at local midnight in that offset.
+    private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-12-09T12:00:00+01:00");
+    private static long Midnight(int daysAgo) =>
+        new DateTimeOffset(Now.Date.AddDays(-daysAgo), TimeSpan.FromHours(1)).ToUnixTimeSeconds();
+
+    [Fact]
+    public void TokenTotals_SumInputAndOutputBySessionLastActiveInTunisDays()
+    {
+        var tokens = "{\"object\":\"list\",\"data\":[" +
+            $"{{\"id\":\"a\",\"input_tokens\":100,\"output_tokens\":50,\"last_active\":{Now.ToUnixTimeSeconds() - 3600}}}," +   // today: 150
+            $"{{\"id\":\"b\",\"input_tokens\":10,\"output_tokens\":5,\"last_active\":{Midnight(0)}}}," +                  // exactly midnight: today, 15
+            $"{{\"id\":\"c\",\"input_tokens\":900,\"output_tokens\":100,\"last_active\":{Midnight(1) + 20 * 3600}}}," +    // yesterday: 1000
+            $"{{\"id\":\"d\",\"input_tokens\":7,\"output_tokens\":0,\"last_active\":{Midnight(1) + 1}}}," +               // yesterday: 7
+            $"{{\"id\":\"e\",\"input_tokens\":999999,\"output_tokens\":1,\"last_active\":{Midnight(2) - 1}}}," +          // two days ago: ignored
+            "{\"id\":\"f\",\"input_tokens\":5,\"output_tokens\":5}" +                                                       // no last_active: ignored
+            "]}";
+        var snap = HermesSessions.Parse(tokens, Now);
+        Assert.Equal(165, snap.TokensToday);
+        Assert.Equal(1007, snap.TokensYesterday);
+    }
+
+    [Fact]
+    public void TokenTotals_AreNullWhenUnavailable()
+    {
+        var snap = HermesSessions.Parse("not json", Now);
+        Assert.Null(snap.TokensToday);
+        Assert.Null(snap.TokensYesterday);
+    }
 }

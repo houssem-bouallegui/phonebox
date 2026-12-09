@@ -29,3 +29,12 @@ test('an unreachable gateway shows a plain state, not a list', async ({ page }) 
   await expect(page.locator('.w-hermes-sessions .empty')).toHaveText(/./);
   await expect(page.locator('.w-hermes-sessions .hsn-row')).toHaveCount(0);
 });
+
+test('the card shows approximate tokens today and yesterday, and a dash when unknown', async ({ page }) => {
+  await open(page);
+  await expect(page.locator('.w-hermes-sessions .hsn-tok')).toHaveCount(2);
+  await expect(page.locator('.w-hermes-sessions .hsn-tok').first()).toHaveText(/1\D?234/);
+  await expect(page.locator('.w-hermes-sessions .hsn-tok').nth(1)).toHaveText(/^\D*560$/);
+  await open(page, { available: true, reason: null, activeModel: 'model-x', tokensToday: null, tokensYesterday: null, recent: [] });
+  await expect(page.locator('.w-hermes-sessions .hsn-tok').first()).toHaveText(/—/);
+});

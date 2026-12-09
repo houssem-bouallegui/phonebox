@@ -3,10 +3,14 @@ using System.Text.Json;
 namespace PhoneBox.Agent;
 
 /// <summary>One session in the Hermes session list. Metadata only: no title, preview or message text.</summary>
-public sealed record HermesSessionRow(string? Model, string? Source, double StartedAt);
+public sealed record HermesSessionRow(string? Model, string? Source, double StartedAt, double LastActive, long Tokens);
 
-/// <summary>The phone's Hermes sessions view: the newest sessions and the model of the newest one.</summary>
-public sealed record HermesSessionsSnapshot(bool Available, string? Reason, IReadOnlyList<HermesSessionRow> Recent)
+/// <summary>
+/// The phone's Hermes sessions view: the newest sessions, the model of the newest one, and approximate token totals.
+/// Tokens are each session's input plus output, which the gateway reports cumulatively per session, so a session
+/// that spans midnight is counted in full on the day it was last active.
+/// </summary>
+public sealed record HermesSessionsSnapshot(bool Available, string? Reason, IReadOnlyList<HermesSessionRow> Recent, long? TokensToday = null, long? TokensYesterday = null)
 {
     public string? ActiveModel => Recent.Count > 0 ? Recent[0].Model : null;
 
@@ -15,8 +19,11 @@ public sealed record HermesSessionsSnapshot(bool Available, string? Reason, IRea
 
 public static class HermesSessions
 {
+    // Africa/Tunis is a fixed UTC+1 with no DST, so the local day is fixed by this offset.
+    private static readonly TimeSpan TunisOffset = TimeSpan.FromHours(1);
+
     /// <summary>Parses GET /api/sessions. Newest first by start time; a bad response is Unavailable, never an exception.</summary>
-    public static HermesSessionsSnapshot Parse(string json)
+    public static HermesSessionsSnapshot Parse(string json, DateTimeOffset? now = null)
     {
         try
         {
@@ -32,10 +39,22 @@ public static class HermesSessions
                 rows.Add(new HermesSessionRow(
                     Model: Str(s, "model"),
                     Source: Str(s, "source"),
-                    StartedAt: s.TryGetProperty("started_at", out var st) && st.ValueKind == JsonValueKind.Number ? st.GetDouble() : 0));
+                    StartedAt: Num(s, "started_at"),
+                    LastActive: Num(s, "last_active"),
+                    Tokens: (long)(Num(s, "input_tokens") + Num(s, "output_tokens"))));
             }
             rows.Sort((a, b) => b.StartedAt.CompareTo(a.StartedAt));
-            return new HermesSessionsSnapshot(true, null, rows);
+
+            var local = (now ?? DateTimeOffset.UtcNow).ToOffset(TunisOffset);
+            long todayStart = new DateTimeOffset(local.Date, TunisOffset).ToUnixTimeSeconds();
+            long yesterdayStart = new DateTimeOffset(local.Date.AddDays(-1), TunisOffset).ToUnixTimeSeconds();
+            long today = 0, yesterday = 0;
+            foreach (var r in rows)
+            {
+                if (r.LastActive >= todayStart) today += r.Tokens;
+                else if (r.LastActive >= yesterdayStart) yesterday += r.Tokens;
+            }
+            return new HermesSessionsSnapshot(true, null, rows, today, yesterday);
         }
         catch (JsonException)
         {
@@ -64,6 +83,9 @@ public static class HermesSessions
             return HermesSessionsSnapshot.Unavailable("unreachable");
         }
     }
+
+    private static double Num(JsonElement e, string name) =>
+        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0;
 
     private static string? Str(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;

@@ -1,6 +1,8 @@
-import { api, fmtHM, h, t } from '../main.js';
+import { LOCALE, api, fmtHM, h, t } from '../main.js';
 import { W } from '../registry.js';
 import { every } from './helpers.js';
+
+const fmtTok = (v) => (v == null ? '—' : Math.round(v).toLocaleString(LOCALE));
 
 // ---------------------------------------------------------------- Hermes sessions: the newest sessions and the active model
 // The agent reads the local Hermes gateway's session list (metadata only: model, source, start time). No message text.
@@ -24,6 +26,8 @@ W['hermes-sessions'] = {
         h('span', 'hsn-meta', [r.source, r.startedAt ? fmtHM(new Date(r.startedAt)) : ''].filter(Boolean).join(' · '))));
       body.replaceChildren(
         h('div', 'hsn-active', t('w.hermes.activeModel') + ': ' + (data.activeModel || '—')),
+        h('div', 'hsn-tok', h('span', '', t('w.hermes.tokensToday')), h('span', '', fmtTok(data.tokensToday))),
+        h('div', 'hsn-tok', h('span', '', t('w.hermes.tokensYesterday')), h('span', '', fmtTok(data.tokensYesterday))),
         ...(rows.length ? rows : [h('div', 'empty', t('w.hermes.noSessions'))]),
       );
     };

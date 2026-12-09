@@ -1022,7 +1022,7 @@
     }
     // Hermes sessions: two sessions, metadata only; tests override via localStorage 'pb-demo-sessions'.
     if (path === '/api/hermes-sessions') {
-      return json({ available: true, reason: null, activeModel: 'model-x', at: Date.now(), recent: [
+      return json({ available: true, reason: null, activeModel: 'model-x', tokensToday: 1234, tokensYesterday: 560, at: Date.now(), recent: [
         { model: 'model-x', source: 'desktop', startedAt: Date.now() - 3600_000 },
         { model: 'model-y', source: 'local', startedAt: Date.now() - 7200_000 }], ...(store.get('pb-demo-sessions', null) || {}) });
     }

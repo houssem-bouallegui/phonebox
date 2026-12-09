@@ -1942,7 +1942,7 @@ html.beat-4 .w-onair.on .oa-sign { box-shadow: 0 0 34px rgba(239, 68, 68, .9); }
 @keyframes hsPulse { 50% { opacity: 0.55; } }
 .hs-busy, .hs-checked { color: var(--muted); font-size: 12px; }
 .hsn-active { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
-.hsn-row { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.hsn-row, .hsn-tok { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
 .hsn-model { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hsn-meta { color: var(--muted); white-space: nowrap; }
 .hs-row { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); }

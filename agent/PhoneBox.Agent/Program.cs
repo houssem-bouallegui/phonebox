@@ -873,10 +873,11 @@ app.MapGet("/api/hermes-sessions", async (CancellationToken ct) =>
     var key = HermesStatus.ReadApiKey(HermesStatus.EnvPath);
     var s = key is null
         ? HermesSessionsSnapshot.Unavailable("no_key")
-        : await HermesSessions.FetchAsync(HermesStatus.Http, HermesStatus.BaseUrl, key, 5, ct);
+        // shortcut: token totals cover only the newest 100 sessions, approximate by design; upgrade if the gateway adds a per-day total
+        : await HermesSessions.FetchAsync(HermesStatus.Http, HermesStatus.BaseUrl, key, 100, ct);
     return Results.Json(new
     {
-        s.Available, s.Reason, activeModel = s.ActiveModel,
+        s.Available, s.Reason, activeModel = s.ActiveModel, tokensToday = s.TokensToday, tokensYesterday = s.TokensYesterday,
         recent = s.Recent.Take(5).Select(r => new { r.Model, r.Source, startedAt = (long)(r.StartedAt * 1000) }),
         at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
     });
