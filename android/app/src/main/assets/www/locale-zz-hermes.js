@@ -19,6 +19,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.noSessions": "no sessions yet",
       "w.hermes.tokensToday": "Tokens today (approx.)",
       "w.hermes.tokensYesterday": "Tokens yesterday (approx.)",
+      "w.hermes.jobsTitle": "Scheduled jobs",
+      "w.hermes.next": "next",
+      "w.hermes.failures": "failures",
+      "w.hermes.noJobs": "No scheduled jobs",
       "w.hermes.noKey": "No Hermes key on this computer",
       "w.hermes.unauthorized": "Hermes rejected the key",
       "w.hermes.unreachable": "Hermes gateway is not reachable"
@@ -41,6 +45,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.noSessions": "henüz oturum yok",
       "w.hermes.tokensToday": "Bugün token (yaklaşık)",
       "w.hermes.tokensYesterday": "Dün token (yaklaşık)",
+      "w.hermes.jobsTitle": "Zamanlanmış görevler",
+      "w.hermes.next": "sonraki",
+      "w.hermes.failures": "hata",
+      "w.hermes.noJobs": "Zamanlanmış görev yok",
       "w.hermes.noKey": "Bu bilgisayarda Hermes anahtarı yok",
       "w.hermes.unauthorized": "Hermes anahtarı reddetti",
       "w.hermes.unreachable": "Hermes ağ geçidine ulaşılamıyor"
@@ -49,7 +57,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Hermes status": "Hermes durumu",
       "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "Yerel Hermes ağ geçidi: durumu, çalışan ajanlar ve son istekten bu yana geçen süre. Yalnızca okunur; mesaj metni yok.",
       "Hermes sessions": "Hermes oturumları",
-      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "Son Hermes oturumları (model, kaynak, başlangıç zamanı) ve etkin model. Yalnız üst veri; mesaj metni yok."
+      "Hermes jobs": "Hermes görevleri",
+      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "Son Hermes oturumları (model, kaynak, başlangıç zamanı) ve etkin model. Yalnız üst veri; mesaj metni yok.",
+      "Hermes scheduled jobs: each job's name, state and next run. Status only; no prompt or script.": "Hermes zamanlanmış görevleri: her görevin adı, durumu ve sonraki çalışması. Yalnızca durum; istem veya betik yok."
     }
   },
   "de": {
@@ -69,6 +79,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.noSessions": "noch keine Sitzungen",
       "w.hermes.tokensToday": "Tokens heute (ca.)",
       "w.hermes.tokensYesterday": "Tokens gestern (ca.)",
+      "w.hermes.jobsTitle": "Geplante Aufgaben",
+      "w.hermes.next": "nächste",
+      "w.hermes.failures": "Fehler",
+      "w.hermes.noJobs": "Keine geplanten Aufgaben",
       "w.hermes.noKey": "Kein Hermes-Schlüssel auf diesem Computer",
       "w.hermes.unauthorized": "Hermes hat den Schlüssel abgelehnt",
       "w.hermes.unreachable": "Das Hermes-Gateway ist nicht erreichbar"
@@ -77,7 +91,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Hermes status": "Hermes-Status",
       "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "Das lokale Hermes-Gateway: sein Status, laufende Agenten und die Zeit seit der letzten Anfrage. Nur lesen; kein Nachrichtentext.",
       "Hermes sessions": "Hermes-Sitzungen",
-      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "Die neuesten Hermes-Sitzungen (Modell, Quelle, Startzeit) und das aktive Modell. Nur Metadaten, kein Nachrichtentext."
+      "Hermes jobs": "Hermes-Aufgaben",
+      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "Die neuesten Hermes-Sitzungen (Modell, Quelle, Startzeit) und das aktive Modell. Nur Metadaten, kein Nachrichtentext.",
+      "Hermes scheduled jobs: each job's name, state and next run. Status only; no prompt or script.": "Geplante Hermes-Aufgaben: Name, Status und nächster Lauf jeder Aufgabe. Nur Status; kein Prompt oder Skript."
     }
   },
   "fr": {
@@ -97,6 +113,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.noSessions": "aucune session encore",
       "w.hermes.tokensToday": "Tokens aujourd'hui (env.)",
       "w.hermes.tokensYesterday": "Tokens hier (env.)",
+      "w.hermes.jobsTitle": "Tâches planifiées",
+      "w.hermes.next": "prochaine",
+      "w.hermes.failures": "échecs",
+      "w.hermes.noJobs": "Aucune tâche planifiée",
       "w.hermes.noKey": "Aucune clé Hermes sur cet ordinateur",
       "w.hermes.unauthorized": "Hermes a rejeté la clé",
       "w.hermes.unreachable": "La passerelle Hermes est injoignable"
@@ -105,7 +125,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Hermes status": "État Hermes",
       "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "La passerelle Hermes locale : son état, les agents en cours et le temps écoulé depuis la dernière requête. Lecture seule ; aucun texte de message.",
       "Hermes sessions": "Sessions Hermes",
-      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "Les dernières sessions Hermes (modèle, source, heure de début) et le modèle actif. Métadonnées seulement ; aucun texte de message."
+      "Hermes jobs": "Tâches Hermes",
+      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "Les dernières sessions Hermes (modèle, source, heure de début) et le modèle actif. Métadonnées seulement ; aucun texte de message.",
+      "Hermes scheduled jobs: each job's name, state and next run. Status only; no prompt or script.": "Tâches planifiées Hermes : nom, état et prochaine exécution de chaque tâche. Statut seulement ; ni invite ni script."
     }
   },
   "es": {
@@ -125,6 +147,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.noSessions": "ninguna sesión todavía",
       "w.hermes.tokensToday": "Tokens hoy (aprox.)",
       "w.hermes.tokensYesterday": "Tokens ayer (aprox.)",
+      "w.hermes.jobsTitle": "Tareas programadas",
+      "w.hermes.next": "próxima",
+      "w.hermes.failures": "fallos",
+      "w.hermes.noJobs": "No hay tareas programadas",
       "w.hermes.noKey": "No hay clave de Hermes en este equipo",
       "w.hermes.unauthorized": "Hermes rechazó la clave",
       "w.hermes.unreachable": "No se puede acceder a la pasarela de Hermes"
@@ -133,7 +159,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Hermes status": "Estado de Hermes",
       "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "La pasarela local de Hermes: su estado, los agentes en ejecución y el tiempo desde la última solicitud. Solo lectura; sin texto de mensajes.",
       "Hermes sessions": "Sesiones de Hermes",
-      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "Las sesiones de Hermes más recientes (modelo, origen, hora de inicio) y el modelo activo. Solo metadatos; sin texto de mensajes."
+      "Hermes jobs": "Tareas de Hermes",
+      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "Las sesiones de Hermes más recientes (modelo, origen, hora de inicio) y el modelo activo. Solo metadatos; sin texto de mensajes.",
+      "Hermes scheduled jobs: each job's name, state and next run. Status only; no prompt or script.": "Tareas programadas de Hermes: nombre, estado y próxima ejecución de cada tarea. Solo estado; sin prompt ni script."
     }
   },
   "it": {
@@ -153,6 +181,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.noSessions": "nessuna sessione ancora",
       "w.hermes.tokensToday": "Token oggi (ca.)",
       "w.hermes.tokensYesterday": "Token ieri (ca.)",
+      "w.hermes.jobsTitle": "Attività pianificate",
+      "w.hermes.next": "prossima",
+      "w.hermes.failures": "errori",
+      "w.hermes.noJobs": "Nessuna attività pianificata",
       "w.hermes.noKey": "Nessuna chiave Hermes su questo computer",
       "w.hermes.unauthorized": "Hermes ha rifiutato la chiave",
       "w.hermes.unreachable": "Il gateway Hermes non è raggiungibile"
@@ -161,7 +193,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Hermes status": "Stato di Hermes",
       "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "Il gateway Hermes locale: stato, agenti in esecuzione e tempo dall'ultima richiesta. Sola lettura; nessun testo dei messaggi.",
       "Hermes sessions": "Sessioni Hermes",
-      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "Le sessioni Hermes più recenti (modello, origine, ora di inizio) e il modello attivo. Solo metadati; nessun testo dei messaggi."
+      "Hermes jobs": "Attività Hermes",
+      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "Le sessioni Hermes più recenti (modello, origine, ora di inizio) e il modello attivo. Solo metadati; nessun testo dei messaggi.",
+      "Hermes scheduled jobs: each job's name, state and next run. Status only; no prompt or script.": "Attività pianificate di Hermes: nome, stato e prossima esecuzione di ogni attività. Solo stato; nessun prompt o script."
     }
   },
   "pt": {
@@ -181,6 +215,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.noSessions": "nenhuma sessão ainda",
       "w.hermes.tokensToday": "Tokens hoje (aprox.)",
       "w.hermes.tokensYesterday": "Tokens ontem (aprox.)",
+      "w.hermes.jobsTitle": "Tarefas agendadas",
+      "w.hermes.next": "próxima",
+      "w.hermes.failures": "falhas",
+      "w.hermes.noJobs": "Nenhuma tarefa agendada",
       "w.hermes.noKey": "Não há chave do Hermes neste computador",
       "w.hermes.unauthorized": "O Hermes rejeitou a chave",
       "w.hermes.unreachable": "Não é possível contactar o gateway do Hermes"
@@ -189,7 +227,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Hermes status": "Estado do Hermes",
       "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "O gateway local do Hermes: o estado, os agentes em execução e o tempo desde o último pedido. Só leitura; sem texto de mensagens.",
       "Hermes sessions": "Sessões Hermes",
-      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "As sessões Hermes mais recentes (modelo, origem, hora de início) e o modelo ativo. Apenas metadados; sem texto de mensagens."
+      "Hermes jobs": "Tarefas do Hermes",
+      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "As sessões Hermes mais recentes (modelo, origem, hora de início) e o modelo ativo. Apenas metadados; sem texto de mensagens.",
+      "Hermes scheduled jobs: each job's name, state and next run. Status only; no prompt or script.": "Tarefas agendadas do Hermes: nome, estado e próxima execução de cada tarefa. Só estado; sem prompt nem script."
     }
   },
   "pt-BR": {
@@ -209,6 +249,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.noSessions": "nenhuma sessão ainda",
       "w.hermes.tokensToday": "Tokens hoje (aprox.)",
       "w.hermes.tokensYesterday": "Tokens ontem (aprox.)",
+      "w.hermes.jobsTitle": "Tarefas agendadas",
+      "w.hermes.next": "próxima",
+      "w.hermes.failures": "falhas",
+      "w.hermes.noJobs": "Nenhuma tarefa agendada",
       "w.hermes.noKey": "Não há chave do Hermes neste computador",
       "w.hermes.unauthorized": "O Hermes rejeitou a chave",
       "w.hermes.unreachable": "Não foi possível acessar o gateway do Hermes"
@@ -217,7 +261,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Hermes status": "Status do Hermes",
       "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "O gateway local do Hermes: o status, os agentes em execução e o tempo desde a última requisição. Somente leitura; sem texto de mensagens.",
       "Hermes sessions": "Sessões do Hermes",
-      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "As sessões do Hermes mais recentes (modelo, origem, horário de início) e o modelo ativo. Só metadados; sem texto de mensagens."
+      "Hermes jobs": "Tarefas do Hermes",
+      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "As sessões do Hermes mais recentes (modelo, origem, horário de início) e o modelo ativo. Só metadados; sem texto de mensagens.",
+      "Hermes scheduled jobs: each job's name, state and next run. Status only; no prompt or script.": "Tarefas agendadas do Hermes: nome, status e próxima execução de cada tarefa. Só status; sem prompt nem script."
     }
   },
   "ro": {
@@ -237,6 +283,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.noSessions": "nicio sesiune încă",
       "w.hermes.tokensToday": "Tokeni azi (aprox.)",
       "w.hermes.tokensYesterday": "Tokeni ieri (aprox.)",
+      "w.hermes.jobsTitle": "Sarcini programate",
+      "w.hermes.next": "următoarea",
+      "w.hermes.failures": "eșecuri",
+      "w.hermes.noJobs": "Nicio sarcină programată",
       "w.hermes.noKey": "Nu există cheie Hermes pe acest calculator",
       "w.hermes.unauthorized": "Hermes a respins cheia",
       "w.hermes.unreachable": "Gateway-ul Hermes nu poate fi contactat"
@@ -245,7 +295,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Hermes status": "Starea Hermes",
       "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "Gateway-ul local Hermes: starea, agenții în funcțiune și timpul de la ultima cerere. Doar citire; fără text de mesaje.",
       "Hermes sessions": "Sesiuni Hermes",
-      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "Cele mai noi sesiuni Hermes (model, sursă, ora de start) și modelul activ. Doar metadate; fără text de mesaje."
+      "Hermes jobs": "Sarcini Hermes",
+      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "Cele mai noi sesiuni Hermes (model, sursă, ora de start) și modelul activ. Doar metadate; fără text de mesaje.",
+      "Hermes scheduled jobs: each job's name, state and next run. Status only; no prompt or script.": "Sarcini programate Hermes: numele, starea și următoarea rulare a fiecărei sarcini. Doar starea; fără prompt sau script."
     }
   },
   "nl": {
@@ -265,6 +317,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.noSessions": "nog geen sessies",
       "w.hermes.tokensToday": "Tokens vandaag (ca.)",
       "w.hermes.tokensYesterday": "Tokens gisteren (ca.)",
+      "w.hermes.jobsTitle": "Geplande taken",
+      "w.hermes.next": "volgende",
+      "w.hermes.failures": "fouten",
+      "w.hermes.noJobs": "Geen geplande taken",
       "w.hermes.noKey": "Geen Hermes-sleutel op deze computer",
       "w.hermes.unauthorized": "Hermes heeft de sleutel geweigerd",
       "w.hermes.unreachable": "De Hermes-gateway is niet bereikbaar"
@@ -273,7 +329,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Hermes status": "Hermes-status",
       "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "De lokale Hermes-gateway: de status, actieve agents en de tijd sinds het laatste verzoek. Alleen-lezen; geen berichttekst.",
       "Hermes sessions": "Hermes-sessies",
-      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "De nieuwste Hermes-sessies (model, bron, starttijd) en het actieve model. Alleen metadata; geen berichttekst."
+      "Hermes jobs": "Hermes-taken",
+      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "De nieuwste Hermes-sessies (model, bron, starttijd) en het actieve model. Alleen metadata; geen berichttekst.",
+      "Hermes scheduled jobs: each job's name, state and next run. Status only; no prompt or script.": "Geplande Hermes-taken: naam, status en volgende run van elke taak. Alleen status; geen prompt of script."
     }
   },
   "pl": {
@@ -293,6 +351,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.noSessions": "jeszcze brak sesji",
       "w.hermes.tokensToday": "Tokeny dziś (przybl.)",
       "w.hermes.tokensYesterday": "Tokeny wczoraj (przybl.)",
+      "w.hermes.jobsTitle": "Zaplanowane zadania",
+      "w.hermes.next": "następne",
+      "w.hermes.failures": "błędy",
+      "w.hermes.noJobs": "Brak zaplanowanych zadań",
       "w.hermes.noKey": "Brak klucza Hermes na tym komputerze",
       "w.hermes.unauthorized": "Hermes odrzucił klucz",
       "w.hermes.unreachable": "Brama Hermes jest nieosiągalna"
@@ -301,7 +363,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Hermes status": "Stan Hermes",
       "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "Lokalna brama Hermes: jej stan, działające agenty i czas od ostatniego żądania. Tylko odczyt; bez treści wiadomości.",
       "Hermes sessions": "Sesje Hermes",
-      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "Najnowsze sesje Hermes (model, źródło, godzina startu) i aktywny model. Tylko metadane; bez treści wiadomości."
+      "Hermes jobs": "Zadania Hermes",
+      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "Najnowsze sesje Hermes (model, źródło, godzina startu) i aktywny model. Tylko metadane; bez treści wiadomości.",
+      "Hermes scheduled jobs: each job's name, state and next run. Status only; no prompt or script.": "Zaplanowane zadania Hermes: nazwa, stan i następne uruchomienie każdego zadania. Tylko stan; bez promptu i skryptu."
     }
   },
   "ru": {
@@ -321,6 +385,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.noSessions": "пока нет сеансов",
       "w.hermes.tokensToday": "Токены сегодня (примерно)",
       "w.hermes.tokensYesterday": "Токены вчера (примерно)",
+      "w.hermes.jobsTitle": "Запланированные задачи",
+      "w.hermes.next": "следующий",
+      "w.hermes.failures": "сбои",
+      "w.hermes.noJobs": "Нет запланированных задач",
       "w.hermes.noKey": "На этом компьютере нет ключа Hermes",
       "w.hermes.unauthorized": "Hermes отклонил ключ",
       "w.hermes.unreachable": "Шлюз Hermes недоступен"
@@ -329,7 +397,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Hermes status": "Статус Hermes",
       "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "Локальный шлюз Hermes: его состояние, работающие агенты и время с последнего запроса. Только чтение; текст сообщений не показывается.",
       "Hermes sessions": "Сеансы Hermes",
-      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "Последние сеансы Hermes (модель, источник, время начала) и активная модель. Только метаданные, без текста сообщений."
+      "Hermes jobs": "Задачи Hermes",
+      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "Последние сеансы Hermes (модель, источник, время начала) и активная модель. Только метаданные, без текста сообщений.",
+      "Hermes scheduled jobs: each job's name, state and next run. Status only; no prompt or script.": "Запланированные задачи Hermes: имя, состояние и следующий запуск каждой задачи. Только состояние; без промпта и скрипта."
     }
   },
   "el": {
@@ -349,6 +419,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.noSessions": "καμία συνεδρία ακόμα",
       "w.hermes.tokensToday": "Tokens σήμερα (περίπου)",
       "w.hermes.tokensYesterday": "Tokens χθες (περίπου)",
+      "w.hermes.jobsTitle": "Προγραμματισμένες εργασίες",
+      "w.hermes.next": "επόμενη",
+      "w.hermes.failures": "αποτυχίες",
+      "w.hermes.noJobs": "Δεν υπάρχουν προγραμματισμένες εργασίες",
       "w.hermes.noKey": "Δεν υπάρχει κλειδί Hermes σε αυτόν τον υπολογιστή",
       "w.hermes.unauthorized": "Το Hermes απέρριψε το κλειδί",
       "w.hermes.unreachable": "Η πύλη Hermes δεν είναι προσβάσιμη"
@@ -357,7 +431,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Hermes status": "Κατάσταση Hermes",
       "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "Η τοπική πύλη Hermes: η κατάστασή της, οι ενεργοί πράκτορες και ο χρόνος από το τελευταίο αίτημα. Μόνο ανάγνωση· χωρίς κείμενο μηνυμάτων.",
       "Hermes sessions": "Συνεδρίες Hermes",
-      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "Οι πιο πρόσφατες συνεδρίες Hermes (μοντέλο, προέλευση, ώρα έναρξης) και το ενεργό μοντέλο. Μόνο μεταδεδομένα, χωρίς κείμενο μηνυμάτων."
+      "Hermes jobs": "Εργασίες Hermes",
+      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "Οι πιο πρόσφατες συνεδρίες Hermes (μοντέλο, προέλευση, ώρα έναρξης) και το ενεργό μοντέλο. Μόνο μεταδεδομένα, χωρίς κείμενο μηνυμάτων.",
+      "Hermes scheduled jobs: each job's name, state and next run. Status only; no prompt or script.": "Προγραμματισμένες εργασίες Hermes: όνομα, κατάσταση και επόμενη εκτέλεση κάθε εργασίας. Μόνο κατάσταση· χωρίς prompt ή script."
     }
   },
   "vi": {
@@ -377,6 +453,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.noSessions": "chưa có phiên",
       "w.hermes.tokensToday": "Token hôm nay (ước tính)",
       "w.hermes.tokensYesterday": "Token hôm qua (ước tính)",
+      "w.hermes.jobsTitle": "Tác vụ đã lên lịch",
+      "w.hermes.next": "tiếp theo",
+      "w.hermes.failures": "lỗi",
+      "w.hermes.noJobs": "Không có tác vụ đã lên lịch",
       "w.hermes.noKey": "Máy tính này chưa có khóa Hermes",
       "w.hermes.unauthorized": "Hermes đã từ chối khóa",
       "w.hermes.unreachable": "Không kết nối được tới cổng Hermes"
@@ -385,7 +465,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Hermes status": "Trạng thái Hermes",
       "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "Cổng Hermes cục bộ: trạng thái, số tác nhân đang chạy và thời gian kể từ yêu cầu gần nhất. Chỉ đọc; không có nội dung tin nhắn.",
       "Hermes sessions": "Phiên Hermes",
-      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "Các phiên Hermes gần nhất (mô hình, nguồn, giờ bắt đầu) và mô hình đang dùng. Chỉ siêu dữ liệu; không có nội dung tin nhắn."
+      "Hermes jobs": "Tác vụ Hermes",
+      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "Các phiên Hermes gần nhất (mô hình, nguồn, giờ bắt đầu) và mô hình đang dùng. Chỉ siêu dữ liệu; không có nội dung tin nhắn.",
+      "Hermes scheduled jobs: each job's name, state and next run. Status only; no prompt or script.": "Tác vụ đã lên lịch của Hermes: tên, trạng thái và lần chạy tiếp theo của từng tác vụ. Chỉ trạng thái; không có lời nhắc hay script."
     }
   },
   "zh": {
@@ -405,6 +487,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.noSessions": "暂无会话",
       "w.hermes.tokensToday": "今日 token（约）",
       "w.hermes.tokensYesterday": "昨日 token（约）",
+      "w.hermes.jobsTitle": "计划任务",
+      "w.hermes.next": "下次",
+      "w.hermes.failures": "失败",
+      "w.hermes.noJobs": "没有计划任务",
       "w.hermes.noKey": "此电脑没有 Hermes 密钥",
       "w.hermes.unauthorized": "Hermes 拒绝了密钥",
       "w.hermes.unreachable": "无法连接 Hermes 网关"
@@ -413,7 +499,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Hermes status": "Hermes 状态",
       "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "本地 Hermes 网关：其状态、运行中的代理，以及距离上次请求的时间。只读；不显示消息内容。",
       "Hermes sessions": "Hermes 会话",
-      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "最近的 Hermes 会话（模型、来源、开始时间）和当前模型。仅元数据，不含消息内容。"
+      "Hermes jobs": "Hermes 任务",
+      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "最近的 Hermes 会话（模型、来源、开始时间）和当前模型。仅元数据，不含消息内容。",
+      "Hermes scheduled jobs: each job's name, state and next run. Status only; no prompt or script.": "Hermes 计划任务：每个任务的名称、状态和下次运行时间。仅显示状态；不含提示或脚本。"
     }
   },
   "ja": {
@@ -433,6 +521,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.noSessions": "セッションはまだありません",
       "w.hermes.tokensToday": "今日のトークン（概算）",
       "w.hermes.tokensYesterday": "昨日のトークン（概算）",
+      "w.hermes.jobsTitle": "スケジュール済みジョブ",
+      "w.hermes.next": "次回",
+      "w.hermes.failures": "失敗",
+      "w.hermes.noJobs": "スケジュール済みジョブはありません",
       "w.hermes.noKey": "このPCにHermesのキーがありません",
       "w.hermes.unauthorized": "Hermesがキーを拒否しました",
       "w.hermes.unreachable": "Hermesゲートウェイに接続できません"
@@ -441,7 +533,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Hermes status": "Hermesの状態",
       "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "ローカルのHermesゲートウェイ：状態、実行中のエージェント、最後のリクエストからの経過時間。読み取り専用で、メッセージ本文は表示しません。",
       "Hermes sessions": "Hermesセッション",
-      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "最近の Hermes セッション（モデル、ソース、開始時刻）と使用中のモデル。メタデータのみで、メッセージ本文は含みません。"
+      "Hermes jobs": "Hermes ジョブ",
+      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "最近の Hermes セッション（モデル、ソース、開始時刻）と使用中のモデル。メタデータのみで、メッセージ本文は含みません。",
+      "Hermes scheduled jobs: each job's name, state and next run. Status only; no prompt or script.": "Hermes のスケジュール済みジョブ：各ジョブの名前、状態、次回実行。状態のみ。プロンプトやスクリプトは含みません。"
     }
   },
   "ko": {
@@ -461,6 +555,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.noSessions": "아직 세션 없음",
       "w.hermes.tokensToday": "오늘 토큰(약)",
       "w.hermes.tokensYesterday": "어제 토큰(약)",
+      "w.hermes.jobsTitle": "예약된 작업",
+      "w.hermes.next": "다음",
+      "w.hermes.failures": "실패",
+      "w.hermes.noJobs": "예약된 작업이 없습니다",
       "w.hermes.noKey": "이 컴퓨터에 Hermes 키가 없습니다",
       "w.hermes.unauthorized": "Hermes가 키를 거부했습니다",
       "w.hermes.unreachable": "Hermes 게이트웨이에 연결할 수 없습니다"
@@ -469,7 +567,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Hermes status": "Hermes 상태",
       "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "로컬 Hermes 게이트웨이: 상태, 실행 중인 에이전트, 마지막 요청 이후 경과 시간. 읽기 전용이며 메시지 내용은 표시하지 않습니다.",
       "Hermes sessions": "Hermes 세션",
-      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "최근 Hermes 세션(모델, 출처, 시작 시간)과 활성 모델. 메타데이터만 표시하며 메시지 내용은 없습니다."
+      "Hermes jobs": "Hermes 작업",
+      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "최근 Hermes 세션(모델, 출처, 시작 시간)과 활성 모델. 메타데이터만 표시하며 메시지 내용은 없습니다.",
+      "Hermes scheduled jobs: each job's name, state and next run. Status only; no prompt or script.": "Hermes 예약 작업: 각 작업의 이름, 상태, 다음 실행. 상태만 표시하며 프롬프트나 스크립트는 없습니다."
     }
   },
   "id": {
@@ -489,6 +589,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.noSessions": "belum ada sesi",
       "w.hermes.tokensToday": "Token hari ini (perkiraan)",
       "w.hermes.tokensYesterday": "Token kemarin (perkiraan)",
+      "w.hermes.jobsTitle": "Tugas terjadwal",
+      "w.hermes.next": "berikutnya",
+      "w.hermes.failures": "gagal",
+      "w.hermes.noJobs": "Tidak ada tugas terjadwal",
       "w.hermes.noKey": "Tidak ada kunci Hermes di komputer ini",
       "w.hermes.unauthorized": "Hermes menolak kunci",
       "w.hermes.unreachable": "Gateway Hermes tidak dapat dijangkau"
@@ -497,7 +601,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Hermes status": "Status Hermes",
       "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "Gateway Hermes lokal: statusnya, agen yang berjalan, dan waktu sejak permintaan terakhir. Hanya baca; tanpa isi pesan.",
       "Hermes sessions": "Sesi Hermes",
-      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "Sesi Hermes terbaru (model, sumber, waktu mulai) dan model aktif. Hanya metadata; tanpa teks pesan."
+      "Hermes jobs": "Tugas Hermes",
+      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "Sesi Hermes terbaru (model, sumber, waktu mulai) dan model aktif. Hanya metadata; tanpa teks pesan.",
+      "Hermes scheduled jobs: each job's name, state and next run. Status only; no prompt or script.": "Tugas terjadwal Hermes: nama, status, dan jadwal berikutnya tiap tugas. Hanya status; tanpa prompt atau skrip."
     }
   },
   "th": {
@@ -517,6 +623,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.noSessions": "ยังไม่มีเซสชัน",
       "w.hermes.tokensToday": "โทเคนวันนี้ (โดยประมาณ)",
       "w.hermes.tokensYesterday": "โทเคนเมื่อวาน (โดยประมาณ)",
+      "w.hermes.jobsTitle": "งานที่กำหนดเวลา",
+      "w.hermes.next": "ถัดไป",
+      "w.hermes.failures": "ล้มเหลว",
+      "w.hermes.noJobs": "ไม่มีงานที่กำหนดเวลา",
       "w.hermes.noKey": "ไม่มีคีย์ Hermes บนคอมพิวเตอร์นี้",
       "w.hermes.unauthorized": "Hermes ปฏิเสธคีย์",
       "w.hermes.unreachable": "เข้าถึงเกตเวย์ Hermes ไม่ได้"
@@ -525,7 +635,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Hermes status": "สถานะ Hermes",
       "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "เกตเวย์ Hermes ในเครื่อง: สถานะ เอเจนต์ที่กำลังทำงาน และเวลาตั้งแต่คำขอล่าสุด อ่านอย่างเดียว ไม่แสดงเนื้อหาข้อความ",
       "Hermes sessions": "เซสชัน Hermes",
-      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "เซสชัน Hermes ล่าสุด (โมเดล แหล่งที่มา เวลาเริ่ม) และโมเดลที่ใช้งาน เฉพาะข้อมูลกำกับ ไม่มีข้อความ"
+      "Hermes jobs": "งาน Hermes",
+      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "เซสชัน Hermes ล่าสุด (โมเดล แหล่งที่มา เวลาเริ่ม) และโมเดลที่ใช้งาน เฉพาะข้อมูลกำกับ ไม่มีข้อความ",
+      "Hermes scheduled jobs: each job's name, state and next run. Status only; no prompt or script.": "งานที่กำหนดเวลาของ Hermes: ชื่อ สถานะ และการรันครั้งถัดไปของแต่ละงาน แสดงเฉพาะสถานะ ไม่มีพรอมต์หรือสคริปต์"
     }
   },
   "uk": {
@@ -545,6 +657,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.noSessions": "сеансів ще немає",
       "w.hermes.tokensToday": "Токени сьогодні (приблизно)",
       "w.hermes.tokensYesterday": "Токени вчора (приблизно)",
+      "w.hermes.jobsTitle": "Заплановані завдання",
+      "w.hermes.next": "наступний",
+      "w.hermes.failures": "збоїв",
+      "w.hermes.noJobs": "Немає запланованих завдань",
       "w.hermes.noKey": "На цьому комп'ютері немає ключа Hermes",
       "w.hermes.unauthorized": "Hermes відхилив ключ",
       "w.hermes.unreachable": "Шлюз Hermes недоступний"
@@ -553,7 +669,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Hermes status": "Стан Hermes",
       "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "Локальний шлюз Hermes: його стан, запущені агенти та час від останнього запиту. Лише читання; текст повідомлень не показується.",
       "Hermes sessions": "Сеанси Hermes",
-      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "Найновіші сеанси Hermes (модель, джерело, час початку) та активна модель. Лише метадані, без тексту повідомлень."
+      "Hermes jobs": "Завдання Hermes",
+      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "Найновіші сеанси Hermes (модель, джерело, час початку) та активна модель. Лише метадані, без тексту повідомлень.",
+      "Hermes scheduled jobs: each job's name, state and next run. Status only; no prompt or script.": "Заплановані завдання Hermes: назва, стан і наступний запуск кожного завдання. Лише стан; без промпта чи скрипта."
     }
   },
   "hi": {
@@ -573,6 +691,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.noSessions": "अभी कोई सत्र नहीं",
       "w.hermes.tokensToday": "आज के टोकन (लगभग)",
       "w.hermes.tokensYesterday": "कल के टोकन (लगभग)",
+      "w.hermes.jobsTitle": "निर्धारित कार्य",
+      "w.hermes.next": "अगला",
+      "w.hermes.failures": "विफलताएँ",
+      "w.hermes.noJobs": "कोई निर्धारित कार्य नहीं",
       "w.hermes.noKey": "इस कंप्यूटर पर Hermes कुंजी नहीं है",
       "w.hermes.unauthorized": "Hermes ने कुंजी अस्वीकार की",
       "w.hermes.unreachable": "Hermes गेटवे तक नहीं पहुँच सकते"
@@ -581,7 +703,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Hermes status": "Hermes स्थिति",
       "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "स्थानीय Hermes गेटवे: उसकी स्थिति, चल रहे एजेंट और आखिरी अनुरोध के बाद का समय। केवल पढ़ने के लिए; संदेश का पाठ नहीं दिखता।",
       "Hermes sessions": "Hermes सत्र",
-      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "नवीनतम Hermes सत्र (मॉडल, स्रोत, शुरुआत का समय) और सक्रिय मॉडल। केवल मेटाडेटा; संदेश का पाठ नहीं।"
+      "Hermes jobs": "Hermes कार्य",
+      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "नवीनतम Hermes सत्र (मॉडल, स्रोत, शुरुआत का समय) और सक्रिय मॉडल। केवल मेटाडेटा; संदेश का पाठ नहीं।",
+      "Hermes scheduled jobs: each job's name, state and next run. Status only; no prompt or script.": "Hermes के निर्धारित कार्य: हर कार्य का नाम, स्थिति और अगला रन। केवल स्थिति; कोई प्रॉम्प्ट या स्क्रिप्ट नहीं।"
     }
   },
   "cs": {
@@ -601,6 +725,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.noSessions": "zatím žádné relace",
       "w.hermes.tokensToday": "Tokeny dnes (přibl.)",
       "w.hermes.tokensYesterday": "Tokeny včera (přibl.)",
+      "w.hermes.jobsTitle": "Naplánované úlohy",
+      "w.hermes.next": "další",
+      "w.hermes.failures": "selhání",
+      "w.hermes.noJobs": "Žádné naplánované úlohy",
       "w.hermes.noKey": "Na tomto počítači není klíč Hermes",
       "w.hermes.unauthorized": "Hermes klíč odmítl",
       "w.hermes.unreachable": "Brána Hermes není dostupná"
@@ -609,7 +737,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Hermes status": "Stav Hermes",
       "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "Místní brána Hermes: její stav, běžící agenti a čas od posledního požadavku. Pouze čtení; bez textu zpráv.",
       "Hermes sessions": "Relace Hermes",
-      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "Nejnovější relace Hermes (model, zdroj, čas začátku) a aktivní model. Jen metadata; bez textu zpráv."
+      "Hermes jobs": "Úlohy Hermes",
+      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "Nejnovější relace Hermes (model, zdroj, čas začátku) a aktivní model. Jen metadata; bez textu zpráv.",
+      "Hermes scheduled jobs: each job's name, state and next run. Status only; no prompt or script.": "Naplánované úlohy Hermes: název, stav a další spuštění každé úlohy. Pouze stav; bez promptu a skriptu."
     }
   },
   "ar": {
@@ -629,6 +759,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.noSessions": "لا توجد جلسات بعد",
       "w.hermes.tokensToday": "الرموز اليوم (تقريبا)",
       "w.hermes.tokensYesterday": "الرموز أمس (تقريبا)",
+      "w.hermes.jobsTitle": "المهام المجدولة",
+      "w.hermes.next": "التالي",
+      "w.hermes.failures": "الإخفاقات",
+      "w.hermes.noJobs": "لا توجد مهام مجدولة",
       "w.hermes.noKey": "لا يوجد مفتاح Hermes على هذا الكمبيوتر",
       "w.hermes.unauthorized": "رفض Hermes المفتاح",
       "w.hermes.unreachable": "تعذر الوصول إلى بوابة Hermes"
@@ -637,7 +771,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Hermes status": "حالة Hermes",
       "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "بوابة Hermes المحلية: حالتها والوكلاء النشطون والوقت منذ آخر طلب. للقراءة فقط؛ لا يعرض نص الرسائل.",
       "Hermes sessions": "جلسات Hermes",
-      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "أحدث جلسات Hermes (النموذج والمصدر ووقت البدء) والنموذج النشط. بيانات وصفية فقط؛ دون نص الرسائل."
+      "Hermes jobs": "مهام Hermes",
+      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "أحدث جلسات Hermes (النموذج والمصدر ووقت البدء) والنموذج النشط. بيانات وصفية فقط؛ دون نص الرسائل.",
+      "Hermes scheduled jobs: each job's name, state and next run. Status only; no prompt or script.": "المهام المجدولة في Hermes: اسم كل مهمة وحالتها وموعد تشغيلها التالي. الحالة فقط؛ بلا موجّه أو سكربت."
     }
   },
   "zh-Hant": {
@@ -657,6 +793,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.hermes.noSessions": "尚無工作階段",
       "w.hermes.tokensToday": "今日 token（約）",
       "w.hermes.tokensYesterday": "昨日 token（約）",
+      "w.hermes.jobsTitle": "排程工作",
+      "w.hermes.next": "下次",
+      "w.hermes.failures": "失敗",
+      "w.hermes.noJobs": "沒有排程工作",
       "w.hermes.noKey": "這台電腦沒有 Hermes 金鑰",
       "w.hermes.unauthorized": "Hermes 拒絕了金鑰",
       "w.hermes.unreachable": "無法連線到 Hermes 閘道"
@@ -665,7 +805,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Hermes status": "Hermes 狀態",
       "The local Hermes gateway: its state, running agents and time since the last request. Read-only; no message text.": "本機 Hermes 閘道：其狀態、執行中的代理，以及距離上次請求的時間。唯讀；不顯示訊息內容。",
       "Hermes sessions": "Hermes 工作階段",
-      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "最近的 Hermes 工作階段（模型、來源、開始時間）和目前模型。僅中繼資料，不含訊息內容。"
+      "Hermes jobs": "Hermes 工作",
+      "The newest Hermes sessions (model, source, start time) and the active model. Metadata only; no message text.": "最近的 Hermes 工作階段（模型、來源、開始時間）和目前模型。僅中繼資料，不含訊息內容。",
+      "Hermes scheduled jobs: each job's name, state and next run. Status only; no prompt or script.": "Hermes 排程工作：每個工作的名稱、狀態與下次執行時間。僅顯示狀態；不含提示或腳本。"
     }
   }
 }));

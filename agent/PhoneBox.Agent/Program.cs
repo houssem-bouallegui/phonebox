@@ -882,6 +882,19 @@ app.MapGet("/api/hermes-sessions", async (CancellationToken ct) =>
         at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
     });
 });
+// Scheduled Hermes jobs: status only (name, state, schedule, next and last run); the prompt, script and URLs never leave the PC.
+app.MapGet("/api/hermes-jobs", async (CancellationToken ct) =>
+{
+    var key = HermesStatus.ReadApiKey(HermesStatus.EnvPath);
+    var s = key is null
+        ? HermesJobsSnapshot.Unavailable("no_key")
+        : await HermesJobs.FetchAsync(HermesStatus.Http, HermesStatus.BaseUrl, key, ct);
+    return Results.Json(new
+    {
+        s.Available, s.Reason, jobs = s.Jobs,
+        at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+    });
+});
 app.MapPost("/api/klipper/test", async (KlipperPrinter body, ConfigStore cfg, CancellationToken ct) =>
     Results.Json(await KlipperMonitor.TestTypedAsync(body, cfg.Get().Klipper, ct)));
 // Bambu Lab printers: each printer's name, the connection's state and its last report, for the Bambu printer widget (never

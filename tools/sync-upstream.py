@@ -24,6 +24,12 @@ OWNED = {
     "agent/PhoneBox.Agent.Tests/Fixtures/hermes-health.json",
     "android/app/src/main/assets/www/widgets/hermes-status.js",
     "android/app/src/main/assets/www/locale-zz-hermes.js",
+    "agent/PhoneBox.Agent/HermesSessions.cs",
+    "agent/PhoneBox.Agent.Tests/HermesSessionsTests.cs",
+    "agent/PhoneBox.Agent/HermesJobs.cs",
+    "agent/PhoneBox.Agent.Tests/HermesJobsTests.cs",
+    "android/app/src/main/assets/www/widgets/hermes-sessions.js",
+    "android/app/src/main/assets/www/widgets/hermes-jobs.js",
 }
 STOP = {
     "android/app/src/main/AndroidManifest.xml",
@@ -39,6 +45,9 @@ MARKERS = [
     ("agent/PhoneBox.Agent/Program.cs", "houssem-bouallegui/phonebox"),
     ("agent/PhoneBox.Agent/Config.cs", "houssem-bouallegui/phonebox"),
     ("agent/PhoneBox.Agent/widgets.json", '"hermes-status"'),
+    ("agent/PhoneBox.Agent/Program.cs", "/api/hermes-jobs"),
+    ("agent/PhoneBox.Agent/widgets.json", '"hermes-jobs"'),
+    ("android/app/src/main/assets/www/main.js", "widgets/hermes-jobs.js"),
     ("agent/PhoneBox.Agent/UsbLink.cs", "deskpanel.hermes.usb"),
     ("android/app/build.gradle.kts", "net.oxog.phonebox.deskpanel.hermes"),
     ("android/app/src/main/assets/www/main.js", "widgets/hermes-status.js"),

@@ -1020,6 +1020,13 @@
         ],
       } });
     }
+    // Hermes scheduled jobs: two jobs, status only; tests override via localStorage 'pb-demo-jobs'.
+    if (path === '/api/hermes-jobs') {
+      return json({ available: true, reason: null, at: Date.now(), jobs: [
+        { state: 'scheduled', enabled: true, schedule: 'daily 09:00', nextRunAt: '2027-01-01T09:00:00+01:00', lastRunAt: '2026-12-08T09:00:00+01:00', lastStatus: 'ok', failureStreak: 0 },
+        { state: 'paused', enabled: false, schedule: 'every 6h', nextRunAt: null, lastRunAt: '2026-12-09T06:00:00+01:00', lastStatus: 'error', failureStreak: 3 }],
+        ...(store.get('pb-demo-jobs', null) || {}) });
+    }
     // Hermes sessions: two sessions, metadata only; tests override via localStorage 'pb-demo-sessions'.
     if (path === '/api/hermes-sessions') {
       return json({ available: true, reason: null, activeModel: 'model-x', tokensToday: 1234, tokensYesterday: 560, at: Date.now(), recent: [
