@@ -179,6 +179,14 @@ Update a portable copy manually. Wi-Fi pairing below works without Android USB d
 
 The settings are at <http://127.0.0.1:8765>, on Windows also from the tray icon.
 
+**Setup guide.** On a computer that no phone has connected to yet and whose pages are still the ones PhoneBox ships,
+**Settings › Pages** opens with a **Set up PhoneBox** card above the page tabs. Step 1 shows the USB state live (the three
+phone-side steps above, *Tap Allow on the phone*, *Install the phone app*) or turns on Wi-Fi pairing for you: after you
+confirm, it switches Wi-Fi on, saves, restarts the agent for a moment and opens the pairing codes when the page comes back.
+Step 2 picks a look (a short list of pages built from the templates) and your city for the weather; step 3 saves and shows
+the first page on the phone. **Skip** hides the card for this browser tab, **Don't show again** for good, and the
+**Setup guide** row under **Layout** in the index opens it again at any time.
+
 #### Another port than 8765
 
 If another program needs port 8765, choose another one under *Settings › System › Local port*, click **Save**, then
@@ -279,8 +287,8 @@ already off, turn *Stay awake* back on in the phone's Developer options, or run
 | | Windows | Linux | macOS |
 |---|---|---|---|
 | CPU, RAM, network, disks, ping | ✓ | ✓ | ✓ |
-| CPU temperature | LibreHardwareMonitor | ✓ (hwmon) | — |
-| CPU power | LibreHardwareMonitor | RAPL, where the agent may read it (most distributions allow only root) | — |
+| CPU temperature | LibreHardwareMonitor, or MSI Afterburner while it runs | ✓ (hwmon) | — |
+| CPU power | LibreHardwareMonitor, or MSI Afterburner while it runs | RAPL, where the agent may read it (most distributions allow only root) | — |
 | GPU load, VRAM, temperature | Any vendor (Windows GPU counters); NVIDIA adds power, fan and clocks (`nvidia-smi`), AMD / Intel add them with LibreHardwareMonitor | NVIDIA (`nvidia-smi`), AMD (`amdgpu` sysfs), Intel (`i915` / `xe`: load and clock) | Apple silicon (`ioreg`); a discrete AMD GPU or eGPU in an Intel Mac adds its memory, temperature and power |
 | Now playing + controls | ✓ (apps in Windows' media controls) | ✓ (MPRIS via `playerctl`) | System media, including browser video, with `nowplaying-cli`; Spotify and Music fallback |
 | Volume | ✓ | ✓ (`wpctl` / `pactl`) | ✓ |
@@ -288,7 +296,7 @@ already off, turn *Stay awake* back on in the phone's Developer options, or run
 | Control Deck: display brightness | ✓ (DDC/CI, laptop panel) | KDE Plasma 6.2 or later (its own brightness service: laptop panel and external monitors) | — |
 | Processes, end one / all | ✓ | ✓ (your own) | ✓ (your own) |
 | App icons | ✓ | ✓ (icon theme; SVG-only icons, as most KDE and GNOME apps have, need `rsvg-convert` from `librsvg2-bin` or ImageMagick) | ✓ (app bundles) |
-| Shortcuts, lock, screen off | ✓ | ✓ (`loginctl`; screen off: `xset` on X11, `kscreen-doctor` on KDE Plasma Wayland, Mutter over D-Bus on GNOME Wayland) | ✓ (`open`, `pmset`) |
+| Shortcuts, lock, screen off | ✓ (and `builtin:screens`: off and back on from one key, per monitor over DDC/CI) | ✓ (`loginctl`; screen off: `xset` on X11, `kscreen-doctor` on KDE Plasma Wayland, Mutter over D-Bus on GNOME Wayland) | ✓ (`open`, `pmset`) |
 | Command widgets | PowerShell | bash | zsh |
 | Claude / Codex quotas & sessions, GitHub, webhooks | ✓ | ✓ | ✓ (Claude token from the Keychain) |
 | Tray icon | ✓ | — (settings in the browser) | Menu bar icon when run as `PhoneBox.app`; none for the agent `setup.sh` starts |
@@ -309,7 +317,10 @@ Codex, and [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreH
 running for CPU temperature and, on AMD and Intel graphics cards, the hot spot, memory temperature, board power in
 watts, fan speed and clocks. Without it Windows still reports any GPU's load, VRAM, temperature and power share; NVIDIA
 cards get the full set from `nvidia-smi`. A PC with two GPUs (a graphics card and the processor's integrated one) shows
-both: the card is the main GPU, the GPU details widget can show either.
+both: the card is the main GPU, the GPU details widget can show either. If you run MSI Afterburner (for example for
+RivaTuner's overlay) and not LibreHardwareMonitor, PhoneBox reads the CPU temperature and power from Afterburner's
+monitoring instead, as long as its CPU temperature and CPU power graphs are switched on (Afterburner's
+**Settings › Monitoring**); Settings › Pages then says *Sensor source connected · MSI Afterburner*.
 
 #### LibreHardwareMonitor on Windows
 
@@ -357,6 +368,17 @@ Then pair the phone in one of two ways:
   A phone paired this way only uses Wi-Fi: plugging it into the PC does not wake it or open the panel, there is no
   USB fallback when Wi-Fi drops, and app updates come over Wi-Fi when you tap the update notice (see [Updates](#updates))
   instead of over USB.
+- **Without a cable and without a camera:** a phone whose camera cannot scan the QR code (a broken camera, a screen
+  the camera cannot read) pairs with the same link as text. In the **Pair a phone over Wi-Fi** window click **Copy the
+  pairing link**, send the link to the phone (a note to yourself, a message to your own account, a file share), and
+  copy it there. In the app tap the red **PC not connected** label at the top (or open the page overview and tap
+  **Wi-Fi**), then tap **Paste a pairing link**. The app reads the clipboard only when you tap it, accepts only one
+  complete pairing link (anything else is refused with a message and nothing is paired), and then asks the same
+  question as for the QR code: the computer, its addresses and the check code the window shows. Compare the code
+  before you tap **Pair**. The link is the QR code as text: the same 5 minutes, the same single use, so copy it again
+  if it expired. **Send the link only to your own device: anyone who has it, within those 5 minutes, can pair.** There
+  is no short code to type on the phone instead: a short code cannot carry the certificate fingerprint that the phone
+  pins, so it would not protect against another computer on the network answering in your computer's place.
 - **Over USB:** plug the phone in once.
 
 Either way the phone gets the PC's addresses, a secret key and the fingerprint of the agent's self-signed TLS
@@ -436,9 +458,12 @@ A remembered phone's Wi-Fi connection is used with **Phone to use** empty, like 
 choose it under **Phone to use** by its serial number (listed with its name): it is then followed across ports. A
 phone adb reaches over the network that is *not* remembered is still set up and updated only when **Phone to use**
 names exactly its adb serial. adb lists a Wi-Fi phone by its address (`192.168.1.20:41000`) or, when it found it by
-mDNS, by a name like `adb-<serial>-<id>._adb-tls-connect._tcp`, and may list it both ways; the agent uses one. A
-device that hasn't accepted this computer's adb key yet is named in a warning, so you know to allow USB debugging on
-the phone.
+mDNS, by a name like `adb-<serial>-<id>._adb-tls-connect._tcp`, and may list it both ways; the agent uses one, and
+**Phone to use** and **Ignored USB devices** show it as one entry (ignoring it ignores both names). Both lists show each
+phone's name (the one set under Settings › About phone › Device name on the phone, else its model) next to its serial,
+read over adb in the background while the settings page is open. If **Phone to use** names a phone that is not
+connected, a warning says so: while it is set, no other phone is set up or updated. A device that hasn't accepted this
+computer's adb key yet is named in a warning, so you know to allow USB debugging on the phone.
 
 The remembered phones (serial number, name, last address and the two choices, nothing secret) are kept in
 `wifi-adb-phones.json` next to `config.json`, readable only by you. The pairing code is used once and never saved; adb
@@ -499,7 +524,7 @@ a charger of its own works without drops.
 
 <details><summary><b>Some widgets show "—" or "No data".</b></summary>
 
-GPU values come from Windows itself (the temperature, as in Task Manager, needs Windows 10 2004 or later and a WDDM 2.4 driver), `nvidia-smi` for NVIDIA cards, `amdgpu` sysfs on Linux, an Intel card's DRM usage counters on Linux, or IORegistry on Apple Silicon. An Intel card's load on Linux needs a kernel whose driver exposes busy counters in fdinfo (`i915` from kernel 5.19, `xe`); a card whose programs never report them shows no load. A program that starts using the GPU is picked up within about 30 seconds and counts from the reading after that, and programs of other users are counted only when Linux lets the agent read them (normally as root or with `CAP_SYS_PTRACE`). The GPU hot spot and an AMD or Intel card's watts, fan and clocks need LibreHardwareMonitor. Windows CPU temperature needs LibreHardwareMonitor's web server,
+GPU values come from Windows itself (the temperature, as in Task Manager, needs Windows 10 2004 or later and a WDDM 2.4 driver), `nvidia-smi` for NVIDIA cards, `amdgpu` sysfs on Linux, an Intel card's DRM usage counters on Linux, or IORegistry on Apple Silicon. An Intel card's load on Linux needs a kernel whose driver exposes busy counters in fdinfo (`i915` from kernel 5.19, `xe`); a card whose programs never report them shows no load. A program that starts using the GPU is picked up within about 30 seconds and counts from the reading after that, and programs of other users are counted only when Linux lets the agent read them (normally as root or with `CAP_SYS_PTRACE`). The GPU hot spot and an AMD or Intel card's watts, fan and clocks need LibreHardwareMonitor. Windows CPU temperature needs LibreHardwareMonitor's web server or a running MSI Afterburner,
 GitHub needs `gh auth login`, quotas and sessions need Claude Code / Codex to have been used on this PC.
 </details>
 
@@ -531,6 +556,24 @@ device running LineageOS 14.1 (Android 7), LineageOS's own x86 WebView can repla
 
 This worked on a GT-P5200 with LineageOS 14.1 (Android 7.1.2), where Chrome 101 is installed next to it. Without root
 there is no newer WebView for these devices.
+</details>
+
+<details><summary><b>The app closes by itself every few seconds or minutes, on a phone with a Mali GPU.</b></summary>
+
+Some phone GPU drivers (seen with MediaTek Helio and Mali: `adb logcat -b crash` shows `SIGSEGV` in `Chrome_InProcGp`,
+inside `/vendor/lib64/egl/libGLES_mali.so`, called from `glCopyTexSubImage2D`) seem to crash when the WebView draws blur,
+glass or filter effects (the exact trigger varies with the driver). The crash takes the whole app with it and nothing in the app can catch it, so it starts again
+and crashes again. From Android 11, PhoneBox notices this: after two native crashes within 15 minutes it switches
+itself to **safe graphics** for the following launches and shows a message once. Safe graphics draw the panel in
+software and turn off blur, glass (backdrop filter), blend and filter effects and the fades of large layers; the panel
+looks plainer but works the same.
+
+To choose it yourself, long-press the page dots to open the page overview and tap **Graphics**: **Automatic** (the
+default: switch after two crashes, then stay on until you choose again), **Hardware** (never switch) or **Safe**
+(always). The choice is kept on that phone only. On Android 10 and older the app cannot tell why it ended, so it never
+switches by itself: pick **Safe** there. Choosing **Automatic** again forgets an earlier automatic switch and tries
+hardware drawing once more. Safe graphics are not a cure for a phone that closes the app for other reasons (low
+memory, a battery saver); `adb logcat -b crash` tells which it is.
 </details>
 
 <details><summary><b>I want the volume keys to change the phone's volume.</b></summary>

@@ -75,6 +75,7 @@ class MainActivity : Activity(), SensorEventListener {
     private val panelLanguageTag = Regex("auto|[a-z]{2}(-[A-Za-z]{2,4})?")
     // owner (GitHub's user and organization names) / repository
     private val gitHubRepo = Regex("[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}")
+    private val directWifiStandbyKey = "direct-wifi-standby"
     private val panelPreferences by lazy { getSharedPreferences("panel-ui", MODE_PRIVATE) }
 
     private fun pairingContext(): Context {
@@ -116,7 +117,11 @@ class MainActivity : Activity(), SensorEventListener {
         }
     }
     @Volatile private var resumed = false
+    /** Safe graphics (see [SafeGraphics]): decided at the start of onCreate, changed by the owner through the bridge. */
+    @Volatile private var graphicsState = SafeGraphics.State()
+    @Volatile private var safeGraphics = false
     @Volatile private var volumeKeysFlipPages = true
+    private val activeListenStreams = java.util.concurrent.atomic.AtomicInteger(0)
     private val sensors by lazy { getSystemService(Context.SENSOR_SERVICE) as SensorManager? }
     private val light = LightRelay()
     private val sensorHandler = Handler(Looper.getMainLooper())
@@ -179,6 +184,7 @@ class MainActivity : Activity(), SensorEventListener {
     // roll it back when their port loses power); it only speeds the wake, about a second after the host
     // kernel enumerates the phone, beside the agent's own KEYCODE_WAKEUP on reconnect.
 
+    @Volatile private var standbyConfiguredMode = "off"
     @Volatile private var standbyMode = "off"
     @Volatile private var standbyGraceMs = 30_000L
     @Volatile private var standbyAgentDataAt = 0L   // elapsedRealtime of the agent's last answer, either transport
@@ -186,6 +192,7 @@ class MainActivity : Activity(), SensorEventListener {
     @Volatile private var standbyPlugged = true     // USB charge state: the "power" criterion, and probe timing
     @Volatile private var standbyHostAlive = true   // what standby acts on; reconciled by standbyTick
     @Volatile private var standbyFromAgent = false  // have we read display.standby from the agent yet?
+    @Volatile private var standbyHostLocked = false // the agent says the computer's session is locked (Windows lock option)
     @Volatile private var standbyLostSince = 0L     // elapsedRealtime of the first absence; 0 while alive
     @Volatile private var standbyDestroyed = false  // onDestroy ran: late callbacks must not reschedule or probe
     @Volatile private var standbyAgentWakeAt = 0L   // elapsedRealtime of the last panel start the agent marked as its standby wake; 0 = none
@@ -211,32 +218,52 @@ class MainActivity : Activity(), SensorEventListener {
         window.decorView.requestLayout()
     }
 
-    /** Take the criterion from whoever knows it: the panel pushes it when the setting changes */
+    /** The panel pushes the configured standby mode and grace from its bridge thread. */
     private fun applyStandbySetting(mode: String, graceSec: Int) {
-        if (standbyDestroyed) return
-        val m = when (mode.trim().lowercase()) { "power" -> "power"; "data" -> "data"; else -> "off" }
-        val g = graceSec.coerceIn(3, 600)
-        if (m == standbyMode && g * 1000L == standbyGraceMs) return
-        standbyMode = m
-        standbyGraceMs = g * 1000L
-        standbyFromAgent = true
-        Log.i("PhoneBox", "power standby: mode=$standbyMode grace=${g}s")
-        // Both callers are background threads - the settings-read executor at cold start and the JS bridge
-        // when the panel pushes display settings - and everything from here on touches the window, so hop
-        // to the main looper before anything View-related (measured: CalledFromWrongThreadException).
         standbyHandler.post {
-            standbyHostAlive = true
-            standbyLostSince = 0L
-            standbyApplyKeepAwake()
+            standbyConfiguredMode = when (mode.trim().lowercase()) { "power" -> "power"; "data" -> "data"; else -> "off" }
+            updateStandbyMode(graceSec)
+        }
+    }
 
-            if (standbyMode == "off") {
-                // Standby is disabled: no timer and no standby receivers.
-                standbyHandler.removeCallbacks(standbyTick)
-                standbyUnregisterReceivers()
-            } else {
-                // Standby is enabled: start monitoring.
-                standbyStartMonitoring()
-            }
+    /** Keep changes to the effective mode and its timer on the main looper. */
+    private fun updateStandbyMode(graceSec: Int = (standbyGraceMs / 1000L).toInt()) {
+        if (standbyDestroyed) return
+        val mode = StandbyPolicy.modeForConnection(
+            standbyConfiguredMode,
+            optedIn = panelPreferences.getBoolean(directWifiStandbyKey, false),
+            lastRoute = link.lastConnectedRoute,
+            hasPairedPc = link.pairedPc() != null,
+        )
+        val grace = graceSec.coerceIn(3, 600)
+        if (mode == standbyMode && grace * 1000L == standbyGraceMs) return
+        if (mode == StandbyPolicy.WIFI_DATA) standbyAgentDataAt = SystemClock.elapsedRealtime()
+        standbyMode = mode
+        standbyGraceMs = grace * 1000L
+        standbyFromAgent = true
+        Log.i("PhoneBox", "power standby: mode=$standbyMode grace=${grace}s")
+        standbyHostAlive = true
+        standbyLostSince = 0L
+        standbyApplyKeepAwake()
+
+        if (standbyMode == "off") {
+            standbyHandler.removeCallbacks(standbyTick)
+            standbyUnregisterReceivers()
+        } else {
+            standbyStartMonitoring()
+        }
+    }
+
+    /** The agent's "follow the computer lock" (Windows): while the session is locked the computer counts as absent, so
+     *  standby releases the screen after its grace period; unlocking retakes the hold. Only matters with standby on. */
+    private fun applyHostLocked(locked: Boolean) {
+        if (standbyDestroyed || locked == standbyHostLocked) return
+        standbyHostLocked = locked
+        Log.i("PhoneBox", "power standby: the computer is ${if (locked) "locked" else "unlocked"}")
+        if (standbyMode == "off") return
+        standbyHandler.post {
+            standbyHandler.removeCallbacks(standbyTick)
+            standbyHandler.post(standbyTick)   // an edge is worth an immediate look, either way round
         }
     }
 
@@ -354,13 +381,13 @@ class MainActivity : Activity(), SensorEventListener {
      * the panel. Coming back online retakes the hold and wakes the panel by itself.
      */
     private fun standbyReconcile() {
-        val absent = when (standbyMode) {
+        val absent = (standbyHostLocked && standbyMode != StandbyPolicy.WIFI_DATA) || when (standbyMode) {
             "power" -> !standbyPlugged
             // measured: some devices never roll USB_STATE/battery back after their hub port loses VBUS (3T on
             // Lineage 18.1 kept reporting connected=true, configured=true and USB powered=true for a full
             // minute), so the data criterion must not wait for the link to drop. The link only ever speeds the
             // wake up - the enumeration edge lights the panel in about a second instead of on the next poll.
-            "data" -> SystemClock.elapsedRealtime() - standbyAgentDataAt >= standbySilenceMs
+            "data", StandbyPolicy.WIFI_DATA -> SystemClock.elapsedRealtime() - standbyAgentDataAt >= standbySilenceMs
             else -> false
         }
         if (!absent) {
@@ -369,7 +396,7 @@ class MainActivity : Activity(), SensorEventListener {
                 standbyHostAlive = true
                 Log.i("PhoneBox", "power standby: the computer is back -> holding the screen")
                 standbyApplyKeepAwake()
-                standbyWakePanel()
+                if (standbyMode != StandbyPolicy.WIFI_DATA) standbyWakePanel()
             }
             return
         }
@@ -377,7 +404,7 @@ class MainActivity : Activity(), SensorEventListener {
             standbyLostSince = SystemClock.elapsedRealtime()
             return
         }
-        if (standbyHostAlive && SystemClock.elapsedRealtime() - standbyLostSince >= standbyGraceMs) {
+        if (standbyHostAlive && StandbyPolicy.graceElapsed(SystemClock.elapsedRealtime(), standbyLostSince, standbyGraceMs)) {
             standbyHostAlive = false
             Log.i("PhoneBox", "power standby: $standbyMode says the computer is gone -> releasing the screen")
             standbyApplyKeepAwake()   // releases the hold; the system timeout then sleeps the display
@@ -405,11 +432,13 @@ class MainActivity : Activity(), SensorEventListener {
      *  do not wait for the next fallback tick either - reconcile right away, so the keyguard that the
      *  agent's KEYCODE_WAKEUP left standing is dismissed within a second instead of within standbyPollMs.
      *  Mode "power" keys off the charge state: an answer proves nothing there, and posting anyway
-     *  would feed a probe-tick-probe hot loop whenever the agent answers over Wi-Fi with the cable out. */
+     *  would feed a probe-tick-probe hot loop whenever the agent answers over Wi-Fi with the cable out.
+     *  Neither does a locked computer: it keeps the verdict absent, so the same loop would run until it unlocks
+     *  (the unlock edge posts its own tick). See StandbyPolicy.tickOnHostAnswer. */
     private fun markHostAnswer() {
         if (standbyDestroyed) return
         standbyAgentDataAt = SystemClock.elapsedRealtime()
-        if (!standbyHostAlive && standbyMode == "data") {
+        if (StandbyPolicy.tickOnHostAnswer(standbyMode, standbyHostAlive, standbyHostLocked)) {
             standbyHandler.removeCallbacks(standbyTick)
             standbyHandler.post(standbyTick)
         }
@@ -454,7 +483,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun standbyMayDismissKeyguard(): Boolean {
         val at = standbyAgentWakeAt
-        return standbyMode != "off" && standbyHostAlive && at != 0L &&
+        return standbyMode != "off" && standbyMode != StandbyPolicy.WIFI_DATA && standbyHostAlive && at != 0L &&
             SystemClock.elapsedRealtime() - at < standbyAgentWakeWindowMs
     }
 
@@ -488,7 +517,8 @@ class MainActivity : Activity(), SensorEventListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        link = AgentLink(this)
+        decideGraphics() // before the WebView is made: it is drawn in software from its first frame
+        link = AgentLink(this) { standbyHandler.post { updateStandbyMode() } }
         // once per process, not per activity, on a thread of its own: this activity's executor may be shut down before it runs
         if (lastRunLogged.compareAndSet(false, true)) Thread({ logLastRun() }, "fd-last-run").apply { isDaemon = true }.start()
         fdChecks.scheduleWithFixedDelay({ checkFds() }, 1, 1, TimeUnit.MINUTES)
@@ -508,6 +538,7 @@ class MainActivity : Activity(), SensorEventListener {
 
         web = createPanelWebView() ?: run { showWebViewFailure(); return }
         setContentView(web)
+        updateStandbyMode()
 
         if (panelPreferences.getBoolean(STORAGE_MOVED, false)) loadPanel() else moveStorage()
         hideSystemUi()
@@ -525,6 +556,7 @@ class MainActivity : Activity(), SensorEventListener {
             return null
         }
         panel.setBackgroundColor(0xFF000000.toInt())
+        applyGraphicsLayer(panel)
         with(panel.settings) {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -591,10 +623,75 @@ class MainActivity : Activity(), SensorEventListener {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             panel.setDefaultFocusHighlightEnabled(false)
         }
+        // A plugin's widget (#40) that freezes the page (a busy loop) freezes the panel's own code with it. From Android 10 the
+        // system tells the app when the renderer stops answering input: end it, and onRenderProcessGone above builds the WebView
+        // again. The panel keeps a marker per running plugin in its own storage, so the plugin that was running is counted and,
+        // the second time, paused. The system notices only while it is waiting for an answer to something (a touch, a key, a
+        // page load), so a frozen panel that nobody touches stays frozen until someone does. Older Android has no such callback:
+        // the panel then runs no plugin (Bridge.pluginRecovery).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            panel.setWebViewRenderProcessClient(object : android.webkit.WebViewRenderProcessClient() {
+                override fun onRenderProcessUnresponsive(view: WebView, renderer: android.webkit.WebViewRenderProcess?) {
+                    Log.w("PhoneBox", "panel renderer unresponsive: ending it")
+                    renderer?.terminate()
+                }
+
+                override fun onRenderProcessResponsive(view: WebView, renderer: android.webkit.WebViewRenderProcess?) {}
+            })
+        }
         panel.addJavascriptInterface(Bridge(), "Android")
         // Lets you debug the panel from the computer via chrome://inspect.
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         return panel
+    }
+
+    /**
+     * Safe graphics (see [SafeGraphics]): reads the saved mode and, in Automatic, the app's recent native crashes, and keeps
+     * the outcome. Never throws: a failure here must not stop the panel from starting.
+     */
+    private fun decideGraphics() {
+        try {
+            val now = System.currentTimeMillis()
+            val saved = SafeGraphics.load(panelPreferences)
+            val exits = if (SafeGraphics.needsHistory(saved)) recentExits() else emptyList()
+            val decision = SafeGraphics.decide(saved, exits, now, packageName)
+            graphicsState = decision.state
+            safeGraphics = decision.safe
+            if (decision.state != saved) SafeGraphics.save(panelPreferences, decision.state)
+            if (decision.safe) Log.w("PhoneBox", "safe graphics on (mode ${decision.state.mode.value}, native crashes: " +
+                "${SafeGraphics.nativeCrashes(exits, now, packageName, saved.modeSetAtMs)})")
+            if (decision.tellUser) Toast.makeText(this, pairingContext().getString(R.string.safe_graphics_on), Toast.LENGTH_LONG).show()
+        } catch (e: Throwable) {
+            Log.w("PhoneBox", "safe graphics: could not decide", e)
+        }
+    }
+
+    /** The app's own recent exits, newest first; empty before Android 11 (ApplicationExitInfo) or when the system will not say. */
+    private fun recentExits(): List<SafeGraphics.ExitRecord> {
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                val am = getSystemService(ActivityManager::class.java)
+                return am?.getHistoricalProcessExitReasons(packageName, 0, 0).orEmpty().map {
+                    SafeGraphics.ExitRecord(it.timestamp, it.reason, it.processName, it.description)
+                }
+            }
+        } catch (_: Throwable) {}
+        return emptyList()
+    }
+
+    /** Software drawing for the WebView in safe graphics, the default (hardware) drawing otherwise. */
+    private fun applyGraphicsLayer(panel: WebView) {
+        panel.setLayerType(if (safeGraphics) View.LAYER_TYPE_SOFTWARE else View.LAYER_TYPE_NONE, null)
+    }
+
+    /** The owner chose a mode (Graphics in the page overview): keep it, and switch the live WebView to match. Returns what the page reads. */
+    private fun chooseGraphics(mode: SafeGraphics.Mode): String {
+        val state = SafeGraphics.choose(mode, System.currentTimeMillis())
+        SafeGraphics.save(panelPreferences, state)
+        graphicsState = state
+        safeGraphics = SafeGraphics.isSafe(state)
+        runOnUiThread { if (!destroyed && hasWeb) applyGraphicsLayer(web) }
+        return SafeGraphics.json(state, safeGraphics)
     }
 
     /** Says why there is no panel when Android cannot start its WebView at all (#385). */
@@ -634,6 +731,31 @@ class MainActivity : Activity(), SensorEventListener {
     private fun handlePairingLink(intent: Intent?) {
         val pairing = AgentLink.PairLink.parse(intent?.data) ?: return
         intent?.data = null // not again after a configuration change
+        confirmPairing(pairing)
+    }
+
+    /**
+     * "Paste a pairing link" (#988, pairing without a camera): reads the clipboard now, because the user tapped the
+     * button, and only for a complete link. It then goes through [confirmPairing], the same confirmation (with the
+     * check code) as a scanned QR code. The text is never logged or kept.
+     */
+    private fun pastePairingLink() {
+        if (isFinishing || isDestroyed) return
+        val context = pairingContext()
+        val item = (getSystemService(CLIPBOARD_SERVICE) as? android.content.ClipboardManager)?.primaryClip
+            ?.takeIf { it.itemCount > 0 }?.getItemAt(0)
+        // the item's own text (or a link copied as a link), never coerceToText: that could read a file the item points to
+        when (val result = PairingClipboard.accept(item?.text ?: item?.uri?.toString())) {
+            is PairingClipboard.Result.Link -> confirmPairing(result.link)
+            else -> AlertDialog.Builder(this).setTitle(context.getString(R.string.pair_failed_title))
+                .setMessage(context.getString(if (result is PairingClipboard.Result.Empty) R.string.pair_paste_empty else R.string.pair_paste_invalid))
+                .setPositiveButton(context.getString(R.string.ok), null).setOnDismissListener { hideSystemUi() }.show().pairingButtons(context)
+        }
+    }
+
+    /** Asks before pairing: the computer, its addresses and the check code the computer shows, from a QR code or a pasted link. */
+    private fun confirmPairing(pairing: AgentLink.PairLink) {
+        if (isFinishing || isDestroyed) return
         val context = pairingContext()
         AlertDialog.Builder(this)
             .setTitle(context.getString(R.string.pair_title))
@@ -661,7 +783,10 @@ class MainActivity : Activity(), SensorEventListener {
         val info = link.connectionInfo()
         if (info == null) {
             AlertDialog.Builder(this).setTitle(context.getString(R.string.conn_title)).setMessage(context.getString(R.string.conn_not_paired))
-                .setPositiveButton(context.getString(R.string.ok), null).setOnDismissListener { hideSystemUi() }.show().pairingButtons(context)
+                .setPositiveButton(context.getString(R.string.ok), null)
+                .setNeutralButton(context.getString(R.string.pair_paste)) { _, _ -> pastePairingLink() }
+                .setOnDismissListener { hideSystemUi() }.show().pairingButtons(context)
+                .also { it.getButton(AlertDialog.BUTTON_NEUTRAL)?.isAllCaps = false }
             return
         }
         val none = context.getString(R.string.conn_none)
@@ -695,8 +820,23 @@ class MainActivity : Activity(), SensorEventListener {
                 text = context.getString(R.string.conn_auto_hint)
                 alpha = 0.7f
             })
+            addView(android.widget.CheckBox(this@MainActivity).apply {
+                text = context.getString(R.string.conn_direct_wifi_standby)
+                isChecked = panelPreferences.getBoolean(directWifiStandbyKey, false)
+                setOnCheckedChangeListener { _, on ->
+                    panelPreferences.edit().putBoolean(directWifiStandbyKey, on).apply()
+                    updateStandbyMode()
+                }
+            })
         }
         val reconnect = { stream.stop(); if (resumed) stream.start() }
+        var settings: AlertDialog? = null
+        // pairing another computer without a camera: the buttons of this dialog are all taken, so this one sits in the body
+        body.addView(android.widget.Button(this).apply {
+            text = context.getString(R.string.pair_paste)
+            isAllCaps = false
+            setOnClickListener { settings?.dismiss(); pastePairingLink() }
+        })
         AlertDialog.Builder(this)
             .setTitle(context.getString(R.string.conn_title))
             .setView(android.widget.ScrollView(this).apply { addView(body) })
@@ -721,7 +861,7 @@ class MainActivity : Activity(), SensorEventListener {
             .setOnDismissListener { hideSystemUi() }
             .show()
             .pairingButtons(context)
-            .also { it.getButton(AlertDialog.BUTTON_NEUTRAL)?.isAllCaps = false }
+            .also { settings = it; it.getButton(AlertDialog.BUTTON_NEUTRAL)?.isAllCaps = false }
     }
 
     private fun pair(pairing: AgentLink.PairLink, context: Context) {
@@ -773,7 +913,29 @@ class MainActivity : Activity(), SensorEventListener {
             if (headers.keys.none { it.equals("X-Content-Type-Options", ignoreCase = true) })
                 headers["X-Content-Type-Options"] = "nosniff"
         }
-        return WebResourceResponse(mime, charset, status, if (status < 400) "OK" else "Error", headers, r.body)
+        val body = if (path == "/api/controls/listen" && status == 200) trackListenStream(r.body) else r.body
+        return WebResourceResponse(mime, charset, status, if (status < 400) "OK" else "Error", headers, body)
+    }
+
+    private fun trackListenStream(inner: java.io.InputStream): java.io.InputStream {
+        activeListenStreams.incrementAndGet()
+        val done = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun release() { if (done.compareAndSet(false, true)) activeListenStreams.decrementAndGet() }
+        return object : java.io.FilterInputStream(inner) {
+            override fun read(): Int = try {
+                super.read().also { if (it < 0) release() }
+            } catch (e: java.io.IOException) {
+                release(); throw e
+            }
+            override fun read(b: ByteArray, off: Int, len: Int): Int = try {
+                super.read(b, off, len).also { if (it < 0) release() }
+            } catch (e: java.io.IOException) {
+                release(); throw e
+            }
+            override fun close() {
+                try { super.close() } finally { release() }
+            }
+        }
     }
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
@@ -943,6 +1105,7 @@ class MainActivity : Activity(), SensorEventListener {
         stream.start()
         // the phone's own music for the Now playing widget: told about every change while the panel is on screen, and
         // handed what is playing now (the page also asks once when it starts)
+        PhoneMediaMonitor.clearReturnWatch()
         PhoneMediaMonitor.onChange = { json -> pushPhoneMedia(json) }
         // always, whatever the switch says: turning it off on the Phone bridge screen (this activity paused, so no onChange) published
         // "null" to nobody, and the panel would keep showing the song. The page ignores a null after a null, so it costs no redraw.
@@ -1079,7 +1242,13 @@ class MainActivity : Activity(), SensorEventListener {
         }
         // only the panel itself, never a frame: a widget's frame keeps the panel's origin with allow-same-origin if its
         // page navigates to the panel's own address, and the origin rule alone would give that frame the key too
-        return "if(window.top===window){window.__phoneboxKey='$bridgeKey';window.__phoneboxLanguages=$languages;}"
+        // Safe graphics (SafeGraphics): the class goes on <html> as soon as it exists, before the first frame; main.js keeps it in step afterwards.
+        // (an IIFE: a document-start script's own variables would be globals of the page.) The script is registered once per WebView,
+        // so after a choice in the overview main.js, which reads window.Android.graphics, has the last word.
+        val safeClass = if (safeGraphics) "(function(){" +
+            "var f=function(){var e=document.documentElement;if(e)e.classList.add('safe-gfx');return !!e;};" +
+            "if(!f())new MutationObserver(function(m,o){if(f())o.disconnect();}).observe(document,{childList:true});})();" else ""
+        return "if(window.top===window){window.__phoneboxKey='$bridgeKey';window.__phoneboxLanguages=$languages;$safeClass}"
     }
 
     private fun loadPanel() = web.loadUrl("$PANEL_ORIGIN/assets/www/index.html")
@@ -1165,20 +1334,47 @@ class MainActivity : Activity(), SensorEventListener {
         @JavascriptInterface
         fun phoneMediaArt(key: String, id: Int): String = if (ok(key) && phoneMediaOn()) PhoneMediaMonitor.art(id) else ""
 
+        private fun phoneAudioAllowed() = phoneMediaOn() || activeListenStreams.get() > 0
+
         /** The phone's media volume and mute as the agent's audio state ("null" when it cannot be read). */
         @JavascriptInterface
-        fun phoneAudio(key: String): String = if (ok(key) && phoneMediaOn()) PhoneMediaMonitor.audioJson(applicationContext) else "null"
+        fun phoneAudio(key: String): String = if (ok(key) && phoneAudioAllowed()) PhoneMediaMonitor.audioJson(applicationContext) else "null"
 
         @JavascriptInterface
-        fun phoneVolume(key: String, percent: Int): Boolean = ok(key) && phoneMediaOn() && PhoneMediaMonitor.setVolume(applicationContext, percent)
+        fun phoneVolume(key: String, percent: Int): Boolean = ok(key) && phoneAudioAllowed() && PhoneMediaMonitor.setVolume(applicationContext, percent)
 
         @JavascriptInterface
-        fun phoneMute(key: String): Boolean = ok(key) && phoneMediaOn() && PhoneMediaMonitor.toggleMute(applicationContext)
+        fun phoneMute(key: String): Boolean = ok(key) && phoneAudioAllowed() && PhoneMediaMonitor.toggleMute(applicationContext)
 
         /** A button of the Now playing widget pressed while the phone's song is shown: playpause, next, prev or seek (to [ms]). */
         @JavascriptInterface
         fun phoneMediaControl(key: String, action: String, ms: Double): Boolean =
-            ok(key) && phoneMediaOn() && PhoneMediaMonitor.control(action, if (ms.isFinite()) ms.toLong() else 0L)
+            ok(key) && phoneMediaOn() && PhoneMediaMonitor.control(applicationContext, action, if (ms.isFinite()) ms.toLong() else 0L)
+
+        /** Installed media players discovered on the phone, as a JSON array (empty when phone music is off). */
+        @JavascriptInterface
+        fun phoneMediaPlayers(key: String): String =
+            if (ok(key) && phoneMediaOn()) PhoneMediaMonitor.playersJson(applicationContext) else "[]"
+
+        /** Launcher icon for one discovered phone media player as a PNG data URL, or "". */
+        @JavascriptInterface
+        fun phoneMediaPlayerIcon(key: String, pkg: String): String =
+            if (ok(key) && phoneMediaOn()) PhoneMediaMonitor.playerIcon(applicationContext, pkg) else ""
+
+        /** Toggles pinning [pkg] as the chosen phone media player (pinning starts playback; tapping again returns to Auto). */
+        @JavascriptInterface
+        fun selectPhoneMediaPlayer(key: String, pkg: String): Boolean =
+            ok(key) && phoneMediaOn() && PhoneMediaMonitor.selectPlayer(applicationContext, pkg)
+
+        /** Opens [pkg] (or the active/pinned phone player) to browse playlists, returning to PhoneBox when a new track starts playing. */
+        @JavascriptInterface
+        fun openPhoneMediaPlayer(key: String, pkg: String): Boolean =
+            ok(key) && phoneMediaOn() && PhoneMediaMonitor.openPlayer(applicationContext, pkg)
+
+        /** Persists the user's preferred order for the phone media player icons (comma-separated package names). */
+        @JavascriptInterface
+        fun setPhoneMediaPlayerOrder(key: String, csv: String): Boolean =
+            ok(key) && phoneMediaOn() && PhoneMediaMonitor.setPlayerOrder(applicationContext, csv)
 
         /** The Hermes widget's notice that the gateway went down or came back (text is shown as is, capped). */
         @JavascriptInterface
@@ -1276,10 +1472,28 @@ class MainActivity : Activity(), SensorEventListener {
             } else @Suppress("DEPRECATION") v.vibrate(timings, -1)
         }
 
+        /** The graphics mode and whether safe graphics are on now, as JSON: {"mode":"auto","safe":false,"tripped":false}. */
+        @JavascriptInterface
+        fun graphics(key: String): String = if (ok(key)) SafeGraphics.json(graphicsState, safeGraphics) else "null"
+
+        /** Graphics in the page overview: "auto", "hardware" or "safe". Returns the same JSON as [graphics], or "null". */
+        @JavascriptInterface
+        fun setGraphics(key: String, mode: String): String {
+            if (!ok(key)) return "null"
+            val chosen = SafeGraphics.Mode.values().firstOrNull { it.value == mode } ?: return "null"
+            return chooseGraphics(chosen)
+        }
+
         @JavascriptInterface
         fun setStandby(key: String, mode: String, graceSec: Int) {
             if (!ok(key)) return
             applyStandbySetting(mode, graceSec)
+        }
+
+        @JavascriptInterface
+        fun setHostLocked(key: String, locked: Boolean) {
+            if (!ok(key)) return
+            applyHostLocked(locked)
         }
 
         @JavascriptInterface
@@ -1313,6 +1527,23 @@ class MainActivity : Activity(), SensorEventListener {
                 .put("source", source)
                 .put("usb", usb ?: JSONObject.NULL)
                 .toString()
+        }
+
+        /**
+         * Whether this app can end a panel that a plugin has frozen: the panel runs plugins only if so. Android 10 or later is
+         * not enough: on a low-memory device WebView may run in a single process, where the system reports a hung renderer with
+         * no renderer to end and nothing would recover. So this asks the panel's own WebView whether it has a renderer process
+         * of its own (getWebViewRenderProcess is null in single-process mode), on the UI thread.
+         */
+        @JavascriptInterface
+        fun pluginRecovery(key: String): Boolean {
+            if (!ok(key) || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+            val probe = { !destroyed && runCatching { web.webViewRenderProcess != null }.getOrDefault(false) }
+            if (Looper.myLooper() == Looper.getMainLooper()) return probe()
+            val answer = java.util.concurrent.atomic.AtomicBoolean(false)
+            val done = java.util.concurrent.CountDownLatch(1)
+            runOnUiThread { answer.set(probe()); done.countDown() }
+            return done.await(500, TimeUnit.MILLISECONDS) && answer.get()
         }
 
         /** "usb", "wifi" or "none": how the last agent request was delivered. */
