@@ -12,6 +12,7 @@ public sealed record DeviceBattery(string Name, int Level, string Kind, bool? Ch
 ///  - Windows: Bluetooth battery property via SetupAPI (what Settings › Bluetooth shows), Razer USB HID devices and,
 ///    when turned on in Settings, Corsair and Logitech ones.
 ///  - Windows: SONiX wireless keyboards on their 2.4 GHz dongle (AULA, AJAZZ), when turned on in Settings.
+///  - Windows: VGN wireless mice on their 2.4 GHz dongle, when turned on in Settings.
 ///  - Linux: UPower (BlueZ devices, Logitech receivers, the laptop battery).
 ///  - macOS: ioreg (Magic Mouse / Keyboard / Trackpad) and system_profiler (AirPods and other headphones).
 /// Read every 20 seconds (a minute on macOS, where system_profiler is slow), only while a phone shows the widget.
@@ -30,10 +31,14 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
     private IReadOnlyList<DeviceBattery> _razerDevices = [];
     private IReadOnlyList<DeviceBattery> _corsairDevices = [];
     private IReadOnlyList<DeviceBattery> _sonixDevices = [];
+    private IReadOnlyList<DeviceBattery> _vgnDevices = [];
     private IReadOnlyList<DeviceBattery> _logitechDevices = [];
+    private IReadOnlyList<DeviceBattery> _logitechKept = []; // the last readings of those silent now
+    private readonly Dictionary<string, (DeviceBattery Reading, long At)> _logitechSeen = [];
     private Task? _razerTask;
     private Task? _corsairTask;
     private Task? _sonixTask;
+    private Task? _vgnTask;
     private Task? _logitechTask;
 #endif
     private long _lastRequest = NoRequest;
@@ -45,12 +50,19 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
     /// <summary>SONiX keyboards are asked only when Settings says so: reading them sends requests over USB.</summary>
     internal bool SonixEnabled => config?.Get().Batteries.Sonix == true;
 
+    /// <summary>VGN mice are asked only when Settings says so: reading them sends requests over USB.</summary>
+    internal bool VgnEnabled => config?.Get().Batteries.Vgn == true;
+
     /// <summary>Logitech devices are asked only when Settings says so: reading them sends requests over USB.</summary>
     internal bool LogitechEnabled => config?.Get().Batteries.Logitech == true;
 
     public IReadOnlyList<DeviceBattery> Snapshot()
     {
         Interlocked.Exchange(ref _lastRequest, Environment.TickCount64);
+#if !WINDOWS
+        if (OperatingSystem.IsLinux() && LinuxReceiversEnabled() && _linuxDevices is { Count: > 0 } receivers)
+            return SortDevices(_devices.Concat(receivers));
+#endif
         return _devices;
     }
 
@@ -113,11 +125,35 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
                     }, ct);
                 }
 
+                if (!VgnEnabled)
+                {
+                    lock (_publishLock)
+                    {
+                        _vgnDevices = [];
+                        PublishWindowsDevices();
+                    }
+                }
+                else if (_vgnTask is null || _vgnTask.IsCompleted)
+                {
+                    _vgnTask = Task.Run(() =>
+                    {
+                        var (vgn, error) = WindowsVgn(() => VgnEnabled);
+                        if (error is not null) log.LogDebug("batteries (vgn): {Msg}", error);
+                        lock (_publishLock)
+                        {
+                            // turned off while the mice were read: nothing of it is shown
+                            _vgnDevices = VgnEnabled ? vgn : [];
+                            PublishWindowsDevices();
+                        }
+                    }, ct);
+                }
+
                 if (!LogitechEnabled)
                 {
                     lock (_publishLock)
                     {
-                        _logitechDevices = [];
+                        _logitechSeen.Clear();
+                        _logitechDevices = _logitechKept = [];
                         PublishWindowsDevices();
                     }
                 }
@@ -130,7 +166,12 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
                         lock (_publishLock)
                         {
                             // turned off while the devices were read: nothing of it is shown
-                            _logitechDevices = LogitechEnabled ? logitech : [];
+                            if (LogitechEnabled)
+                            {
+                                _logitechDevices = logitech;
+                                _logitechKept = LogitechKeepRecent(logitech, _logitechSeen, Environment.TickCount64);
+                            }
+                            else { _logitechSeen.Clear(); _logitechDevices = _logitechKept = []; }
                             PublishWindowsDevices();
                         }
                     }, ct);
@@ -159,6 +200,26 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
                     }, ct);
                 }
 #else
+                if (OperatingSystem.IsLinux() && (_linuxTask == null || _linuxTask.IsCompleted))
+                {
+                    if (!LinuxReceiversEnabled())
+                    {
+                        _linuxDevices = [];
+                        _linuxReader.Reset();
+                    }
+                    else
+                    {
+                        _linuxTask = Task.Run(() =>
+                        {
+                            try
+                            {
+                                var devices = _linuxReader.Scan(() => !ct.IsCancellationRequested && LinuxReceiversEnabled());
+                                _linuxDevices = LinuxReceiversEnabled() ? devices : [];
+                            }
+                            catch (Exception ex) { log.LogDebug("Linux receivers: {Msg}", ex.Message); }
+                        }, ct);
+                    }
+                }
                 try { _devices = await Task.Run(Read, ct); }
                 catch (Exception ex) { log.LogDebug("batteries: {Msg}", ex.Message); }
 #endif
@@ -173,8 +234,8 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
 #if WINDOWS
     // Called under _publishLock. The merge matches by name, so it serves every USB source.
     private void PublishWindowsDevices()
-        => _devices = SortDevices(MergeRazerIntoBluetooth(_btDevices,
-            _razerDevices.Concat(_corsairDevices).Concat(_sonixDevices).Concat(_logitechDevices)));
+        => _devices = SortDevices(AddKept(MergeRazerIntoBluetooth(_btDevices,
+            _razerDevices.Concat(_corsairDevices).Concat(_sonixDevices).Concat(_vgnDevices).Concat(_logitechDevices)), _logitechKept));
 #endif
 
 #if !WINDOWS

@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: build-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   metadata:
     name: Release metadata
@@ -133,8 +137,32 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
+          cache: true
+          cache-dependency-path: agent/**/*.csproj
       - name: Unit tests
         run: dotnet test agent/PhoneBox.Agent.Tests --nologo
+      # Per-project coverage and its gate (tests/coverage.ps1): the agent, Android and the Python
+      # tools, each at the floor it stands on. The UI specs are not run here: the six UI jobs run
+      # them sharded, and the whole suite on one worker does not fit this job's time.
+      # A failed gate fails this job; the reports are kept either way.
+      - name: Coverage gate (agent, Android and Python tools)
+        if: matrix.rid == 'win-x64'
+        shell: pwsh
+        timeout-minutes: 45
+        run: |
+          python -m pip install --quiet coverage
+          $failed = @()
+          foreach ($project in 'agent', 'android', 'python') {
+            ./tests/coverage.ps1 -Project $project
+            if ($LASTEXITCODE -ne 0) { $failed += $project }
+          }
+          if ($failed.Count) { Write-Host "Coverage gate failed: $($failed -join ', ')"; exit 1 }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.rid == 'win-x64' && !cancelled()
+        with:
+          name: coverage-reports
+          path: coverage/
+          if-no-files-found: warn
       - name: Local packaging staging cleanup
         if: matrix.rid == 'win-x64'
         shell: pwsh
@@ -229,6 +257,14 @@ jobs:
           $version = ([regex]'<Version>([^<]+)</Version>').Match((Get-Content -Raw agent/PhoneBox.Agent/PhoneBox.Agent.csproj)).Groups[1].Value
           ./tools/make-windows-installer.ps1 -Exe out/PhoneBoxAgent.exe -Version $version -OutDir "$env:RUNNER_TEMP/installer"
           ./tools/test-windows-installer.ps1 -Setup "$env:RUNNER_TEMP/installer/PhoneBox-$version-win-x64-setup.exe" -Version $version
+      # the .deb and .rpm the release ships (release.yml): built with the pinned nfpm, checked file by file against out/,
+      # and the .deb installed, run and removed
+      - name: Build and test the Linux packages
+        if: matrix.rid == 'linux-x64'
+        run: |
+          version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' agent/PhoneBox.Agent/PhoneBox.Agent.csproj | head -n1)"
+          tools/make-linux-packages.sh out "$version" linux-x64 "$RUNNER_TEMP/packages"
+          python3 tools/test-linux-packages.py out "$RUNNER_TEMP/packages/PhoneBox-$version-linux-x64.deb" "$RUNNER_TEMP/packages/PhoneBox-$version-linux-x86_64.rpm" --version "$version" --install
       - name: Smoke test the single-file agent (Windows)
         if: runner.os == 'Windows'
         shell: pwsh

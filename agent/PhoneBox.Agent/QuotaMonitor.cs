@@ -30,13 +30,16 @@ public sealed record QuotaProvider(string Id, string Name, string Plan, IReadOnl
 ///    (the endpoint behind Claude Code's /usage command). The token is only read and NEVER refreshed;
 ///    Claude Code refreshes it itself (refreshing it here could break Claude Code's session).
 ///  - Codex: live account quota through the signed-in Codex CLI app-server, with local session logs as fallback.
+///  - Copilot: api.github.com/copilot_internal/user with the GitHub CLI sign-in, only while opted in and shown.
 ///  - Antigravity: a running local server, or the signed-in agy CLI's structured /usage command.
-///  - Grok: cli-chat-proxy.grok.com with the bearer from ~/.grok/auth.json (GROK_HOME overrides that folder).
-///    The token is only read and never refreshed; the Grok CLI refreshes it itself.
+///  - Grok: cli-chat-proxy.grok.com with a live xAI bearer from ~/.grok/auth.json (GROK_HOME overrides that folder).
+///    A Grok Build cursor::session is not sent there. grok usage --json reads that sign-in only when
+///    Settings turns it on. PhoneBox does not refresh either token.
 ///  - Ollama: ollama.com/api/balance with the API key in OLLAMA_API_KEY, only while a page shows Ollama quotas.
 ///  - Z.ai: api.z.ai/api/monitor/usage/quota/limit with the API key in ZAI_API_KEY, only while a page shows Z.ai quotas.
 ///  - MiniMax: the Token Plan usage endpoint of the key's own site (MINIMAX_API_KEY, or MINIMAX_CN_API_KEY for the
 ///    China site), only while a page shows MiniMax quotas.
+///  - StepFun: api.stepfun.com/step_plan/v1/usage with the API key in STEP_API_KEY, only while a page shows StepFun quotas.
 ///  - Command Code: the account summary the Command Code app keeps on this computer (Windows:
 ///    %APPDATA%\Command Code\app-state.json, macOS: ~/Library/Application Support/Command Code\app-state.json), read as the app
 ///    wrote it: no request, no key, nothing sent anywhere.
@@ -135,9 +138,22 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
 #if !WINDOWS
         var service = KeychainService ?? (CredentialsPath == DefaultCredentialsPath ? "Claude Code-credentials" : null);
         if (OperatingSystem.IsMacOS() && service is not null)
-            return () => Sh.Run("security", "find-generic-password", "-s", service, "-w")?.Trim();
+            return () => ReadKeychainItem(service, Environment.UserName, args => Sh.Run("security", args));
 #endif
         return null;
+    }
+
+    /// <summary>
+    /// Reads a Claude Code Keychain item. Claude Code saves its sign-in under the user's account name, but an item with
+    /// the same service can also exist under another account (one saved as "unknown" that holds only MCP sign-ins,
+    /// #994), and <c>security</c> without <c>-a</c> returns whichever it finds first. So the user's own item is read
+    /// first; without one, the read is the one PhoneBox always made. Both are the same macOS user's items.
+    /// </summary>
+    internal static string? ReadKeychainItem(string service, string user, Func<string[], string?> run)
+    {
+        var own = user.Length > 0 ? run(["find-generic-password", "-s", service, "-a", user, "-w"]) : null;
+        // `security -w` prints an empty line for an item without a password: that counts as no item, too
+        return (string.IsNullOrWhiteSpace(own) ? run(["find-generic-password", "-s", service, "-w"]) : own)?.Trim();
     }
 
     /// <summary>The expiry of a Claude Code sign-in with an access token (0 when it has none), or null without one.</summary>
@@ -332,7 +348,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
     internal IReadOnlyList<QuotaProvider> Snapshot(long now)
     {
         var external = _external;
-        var core = new[] { "claude", "codex", "antigravity", "grok", "ollama", "vibe", "zai", "minimax", "opencodego", "kimi", "commandcode", "cline", "kiro" }
+        var core = new[] { "claude", "codex", "antigravity", "grok", "ollama", "vibe", "zai", "minimax", "opencodego", "kimi", "stepfun", "commandcode", "cline", "kiro", CopilotId }
             .Select(id => id switch
             {
                 "codex" => CodexSnapshot(now, external.FirstOrDefault(p => p.Id == id)),
@@ -347,17 +363,19 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
                 // the same rule as Ollama and Grok: a reading with a window is a good reading
                 "opencodego" => GrokSelect(_openCodeGo, external.FirstOrDefault(p => p.Id == id), now),
                 "kimi" => GrokSelect(IsKimiEnabled() ? _kimi : null, external.FirstOrDefault(p => p.Id == id), now),
+                "stepfun" => GrokSelect(IsStepFunEnabled() ? _stepfun : null, external.FirstOrDefault(p => p.Id == id), now),
                 "commandcode" => GrokSelect(_commandCode, external.FirstOrDefault(p => p.Id == id), now),
                 // a balance with no windows is a good reading, like Ollama and Grok
                 "cline" => GrokSelect(IsClineEnabled() ? _cline : null, external.FirstOrDefault(p => p.Id == id), now),
                 // read from the Kiro IDE's own log; a CodexBar answer for Kiro still wins while it is fresh
                 "kiro" => CodexBar.Select(IsKiroEnabled() ? _kiro : null, external.FirstOrDefault(p => p.Id == id), now),
+                CopilotId => CopilotSnapshot(external.FirstOrDefault(p => p.Id == id), now),
                 "antigravity" => AntigravitySelect(_antigravity, external.FirstOrDefault(p => p.Id == id), now),
                 _ => CodexBar.Select(null, external.FirstOrDefault(p => p.Id == id), now),
             })
             .OfType<QuotaProvider>();
         var extra = external
-            .Where(p => p.Id is not ("claude" or "codex" or "antigravity" or "grok" or "ollama" or "vibe" or "zai" or "minimax" or "opencodego" or "kimi" or "commandcode" or "cline" or "kiro"))
+            .Where(p => p.Id is not ("claude" or "codex" or "antigravity" or "grok" or "ollama" or "vibe" or "zai" or "minimax" or "opencodego" or "kimi" or "stepfun" or "commandcode" or "cline" or "kiro" or CopilotId))
             .Select(p => CodexBar.Select(null, p, now))
             .OfType<QuotaProvider>();
         return core.Concat(_extraClaudeView).Concat(ExtraCodexView(now)).Concat(_extraAccountView).Concat(extra).Select(p => Rolled(p, now)).ToList();
@@ -390,6 +408,12 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
     /// <summary>Grok is polled only while an enabled page shows Grok quotas. Unit tests without a config poll it.</summary>
     internal bool IsGrokEnabled() => config is null || config.Get().ShowGrokQuota();
 
+    /// <summary>
+    /// <c>grok usage</c> runs only when that switch is on. A live xAI token still uses the billing host.
+    /// Unit tests without a config may start the CLI.
+    /// </summary>
+    internal bool IsGrokCliEnabled() => config is null || config.Get().CodexBar.GrokCliQuota;
+
     /// <summary>Antigravity is polled only while an enabled page shows Antigravity quotas. Unit tests without a config poll it.</summary>
     internal bool IsAntigravityEnabled() => config is null || config.Get().ShowAntigravityQuota();
 
@@ -412,6 +436,12 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         await Task.WhenAll(RunUsageLoopAsync(ct), RunOverviewLoopAsync(ct), RunCodexLiveLoopAsync(ct));
+    }
+
+    public override void Dispose()
+    {
+        base.Dispose();
+        _copilotHttp?.Dispose();
     }
 
     private async Task RunCodexLiveLoopAsync(CancellationToken ct)
@@ -627,6 +657,9 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
             try { await KimiTickAsync(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ct); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (Exception ex) { log.LogWarning("kimi quota: {Msg}", ex.Message); }
+            try { await StepFunTickAsync(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ct); }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+            catch (Exception ex) { log.LogWarning("stepfun quota: {Msg}", ex.Message); }
             try { await ExtraAccountsTickAsync(config?.Get().QuotaAccounts ?? [], DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ct); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (Exception ex) { log.LogWarning("quota: {Msg}", ex.Message); }
@@ -639,6 +672,9 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
             try { await KiroTickAsync(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ct); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (Exception ex) { log.LogWarning("kiro quota: {Msg}", ex.Message); }
+            try { await CopilotTickAsync(ct); }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+            catch (Exception ex) { log.LogWarning("copilot quota: {Msg}", ex.Message); }
             try { await VibeTickAsync(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ct); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (Exception ex) { log.LogWarning("vibe quota: {Msg}", ex.Message); }
@@ -856,6 +892,8 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
         var clock = System.Diagnostics.Stopwatch.StartNew(); // accounts are read one after another: each gets its own start time
         foreach (var d in dirs)
         {
+            // a folder kept out of the cards has no reader, so nothing is asked for it, and one it had before is dropped below
+            if (d.NoQuota) continue;
             var at = nowMs + clock.ElapsedMilliseconds;
             // one reader, schedule and cache per folder however it is spelled, so an equivalent edit keeps a Retry-After
             var key = d.Key();
@@ -922,7 +960,8 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
                     CodexSessionsRoot = Path.Combine(home, "sessions"),
                 });
             }
-            x.Monitor.CodexTick();
+            // a home hidden wherever it would show (#2141) is not read; its reader stays, with its live schedule
+            if (ReadsExtraCodex(h.Label)) x.Monitor.CodexTick();
             list.Add((h.Label, key, x));
         }
         _extraCodex = list;
@@ -933,8 +972,9 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
     internal async Task ExtraCodexLiveTickAsync(Func<string?> findTool,
         Func<System.Diagnostics.ProcessStartInfo, CancellationToken, Task<QuotaProvider>> read, long nowTicks, CancellationToken ct, bool woken = false)
     {
-        foreach (var (_, _, x) in _extraCodex)
+        foreach (var (label, _, x) in _extraCodex)
         {
+            if (!ReadsExtraCodex(label)) continue; // its schedule waits: shown again, it is asked when due
             if (!woken && nowTicks < x.NextLive) continue;
             // a folder that isn't there says so on its card (no earlier live reading stands in): Codex is not started for it
             var missing = !Directory.Exists(x.Home);
@@ -955,7 +995,13 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
         }
     }
 
-    private IEnumerable<QuotaProvider> ExtraCodexView(long now) => _extraCodex.Select(x =>
+    /// <summary>
+    /// Whether this extra Codex home is read: always, as a quota rule may watch it with no widget showing it, unless the user
+    /// hid it and no widget shows it.
+    /// </summary>
+    private bool ReadsExtraCodex(string label) => config is null || !config.Get().HidesQuota("codex@" + label);
+
+    private IEnumerable<QuotaProvider> ExtraCodexView(long now) => _extraCodex.Where(x => ReadsExtraCodex(x.Label)).Select(x =>
     {
         var p = x.Codex.Monitor.CodexSnapshot(now) ?? Fail("codex", "Codex", "No Codex sessions in this folder");
         // the phone gets the label, never the folder or a file in it, even when a file error names one
@@ -1321,6 +1367,16 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
                 limits.Add(new QuotaLimit(label, pct, resets, mins > 0 ? mins * 60 : null, pct >= 95 ? "critical" : pct >= 80 ? "warning" : "normal"));
             }
 
+            // Enterprise accounts have no ordinary windows: the spend-control limit is the whole quota (#2248).
+            if (rl.TryGetProperty("individual_limit", out var il) && il.ValueKind == JsonValueKind.Object
+                && Num(il, "remaining_percent") is { } remainingPercent && Str(il, "limit") is not "unlimited")
+            {
+                var monthly = Math.Max(0, 100 - remainingPercent);
+                var monthlyResets = il.TryGetProperty("resets_at", out var ir) && ir.TryGetInt64(out var ia) ? ia * 1000 : (long?)null;
+                limits.Add(new QuotaLimit("Monthly", monthly, monthlyResets, null,
+                    monthly >= 95 ? "critical" : monthly >= 80 ? "warning" : "normal"));
+            }
+
             string? extra = null;
             if (rl.TryGetProperty("credits", out var cr) && cr.ValueKind == JsonValueKind.Object)
             {
@@ -1404,7 +1460,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
         if (minIndex == 0 && lines.Length > 0) lines[0] = lines[0].TrimStart('﻿'); // the first line may be partial when reading a tail slice
         for (var i = lines.Length - 1; i >= minIndex; i--)
         {
-            if (!lines[i].Contains(needle) || !lines[i].Contains("\"primary\"")) continue;
+            if (!lines[i].Contains(needle) || !(lines[i].Contains("\"primary\"") || lines[i].Contains("\"individual_limit\""))) continue;
             try
             {
                 using var _ = JsonDocument.Parse(lines[i]);

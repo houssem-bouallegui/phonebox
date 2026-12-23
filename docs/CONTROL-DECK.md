@@ -184,7 +184,21 @@ for five seconds. Microphones are never read: an output without a listed monitor
 application goes away. That property is PipeWire's, so meters start only when `pactl info` names a server "on
 PipeWire"; under PulseAudio itself no capture starts and the levels stay at 0. KDE Plasma still lists any monitor capture as "using the microphone" in its tray (as it does for
 other mixers' meters), so the indicator shows PhoneBox while the meters run. Ducking, which waits for signal on a
-microphone, does not start on Linux. On macOS, on Linux without `pactl`, and on Linux
+microphone, does not start on Linux.
+
+On macOS the agent reads every output and microphone from Core Audio, with nothing to install: each one's volume and
+mute, and switching the default output and microphone, so the device volume, microphone, push-to-talk, emergency mute,
+audio profiles and output/input selection widgets (Output selection, Microphone selection, Audio devices) work. A
+device with both directions, such as a USB or Bluetooth headset, is listed once as an output and once as a microphone;
+its id is `output:` or `input:` followed by Core Audio's device UID, which stays the same across reconnects and
+restarts. macOS has one default device per direction, so all three Windows roles follow it, as on Linux. A device
+without a volume macOS can set, such as a monitor's speakers, shows *Unavailable* instead of a slider; a device that
+has only a mute, such as some microphones, keeps its mute button, panic mutes it, and an audio profile sets only its
+mute. Hidden devices are left out; a
+Continuity microphone (an iPhone) is listed while it is there. macOS has no public interface for
+application streams, so the application mixer and application volume say they are only on Windows, and the channel
+balance does too, as per-channel volumes are not listed; level meters stay at 0. A widget saved with the system output
+that macOS listed before (`default`) follows the default output. On Linux without `pactl`, and on Linux
 where `pactl` has not yet reached a sound server (PipeWire without pipewire-pulse), master volume/media controls
 remain available. Once `pactl` has answered, a sound server that stops answering shows the audio widgets as
 unavailable. On Linux/macOS soundboard/radio
@@ -209,7 +223,7 @@ Icons belong to this widget and follow the same device ids as the checklist. Cho
 The agent keeps uploads under `icons/outputs` in the settings folder and removes unused pictures on the next save.
 
 Listening is an explicit desktop opt-in and a user-started phone action. It streams default-output loopback PCM to the
-phone (on Linux the default output's monitor through `parec`, on PipeWire only, as 16-bit stereo; silence is not sent), stops when its widget leaves view, and allows at most two listeners. A Listen widget with **Keep playing on other pages** on (off by default) instead keeps playing while another page is shown — still stopping when the panel is hidden — and the panel shows a 🎧 sign while it plays: tap the sign or any Listen button to stop. The media (Now Playing) widget can carry the same button in its volume row with its **Listen to PC audio** option on (the agent then authorizes that widget by name only with the option on, and its own **Keep playing on other pages** option decides the same way). The agent streams only to a phone that shows a Listen to PC audio widget on an enabled page, and a slow phone gets the newest audio (old packets are dropped) rather than a growing delay. On Linux the opt-in is its own switch (`controls.linuxListening`, off by default), and KDE Plasma's tray shows the capture as microphone use. Enabling it does not reroute other apps.
+phone (on Linux, on PipeWire only, the default output through `pw-cat`, or its monitor through `parec` when `pw-cat` is not installed, cannot start or stops before it sends any sound, or the default output keeps changing while the agent looks it up; without `parec` the phone is then told that listening is unavailable (503); as 16-bit stereo; silence is not sent), stops when its widget leaves view, and allows at most two listeners. A Listen widget with **Keep playing on other pages** on (off by default) instead keeps playing while another page is shown — still stopping when the panel is hidden — and the panel shows a 🎧 sign while it plays: tap the sign or any Listen button to stop. The media (Now Playing) widget can carry the same button in its volume row with its **Listen to PC audio** option on (the agent then authorizes that widget by name only with the option on, and its own **Keep playing on other pages** option decides the same way). The agent streams only to a phone that shows a Listen to PC audio widget on an enabled page, and a slow phone gets the newest audio (old packets are dropped) rather than a growing delay. On Linux the opt-in is its own switch (`controls.linuxListening`, off by default), and KDE Plasma's tray shows the capture as microphone use. Enabling it does not reroute other apps.
 On Windows, **Settings › Control Deck › Output to listen to** can pick another playback device, for example a virtual
 cable (VB-Cable's `CABLE Input`) that applications play into, so their sound reaches the phone without the PC's
 speakers. If the chosen output is not there when listening starts, nothing is sent: the agent does not fall back to
