@@ -4,7 +4,7 @@ using Xunit;
 namespace PhoneBox.Agent.Tests;
 
 // Parses the Hermes /api/jobs list for the phone's scheduled-jobs widget. Fixture uses the real field names with made-up values.
-public class HermesJobsTests
+public class GatewayJobsTests
 {
     private const string Fixture = """
     {"jobs":[
@@ -16,7 +16,7 @@ public class HermesJobsTests
     [Fact]
     public void Parse_ReadsStatusFieldsOnly()
     {
-        var snap = HermesJobs.Parse(Fixture);
+        var snap = GatewayJobs.Parse(Fixture);
 
         Assert.True(snap.Available);
         Assert.Equal(2, snap.Jobs.Count);
@@ -38,7 +38,7 @@ public class HermesJobsTests
     [Fact]
     public void Parse_NeverCarriesPromptUrlScriptOrErrorText()
     {
-        var json = System.Text.Json.JsonSerializer.Serialize(HermesJobs.Parse(Fixture));
+        var json = System.Text.Json.JsonSerializer.Serialize(GatewayJobs.Parse(Fixture));
 
         foreach (var secret in new[] { "Morning digest", "Backup", "SECRET PROMPT", "secret.example", "run.ps1", "C:\\\\secret", "secret-target", "SECRET ERROR TEXT" })
             Assert.DoesNotContain(secret, json);
@@ -47,7 +47,7 @@ public class HermesJobsTests
     [Fact]
     public void Parse_NonIntegerFailureStreakIsZeroNotAnException()
     {
-        var snap = HermesJobs.Parse("""{"jobs":[{"state":"scheduled","failure_streak":2.5},{"state":"scheduled","failure_streak":1e12}]}""");
+        var snap = GatewayJobs.Parse("""{"jobs":[{"state":"scheduled","failure_streak":2.5},{"state":"scheduled","failure_streak":1e12}]}""");
 
         Assert.True(snap.Available);
         Assert.Equal(2, snap.Jobs.Count);
@@ -57,7 +57,7 @@ public class HermesJobsTests
     [Fact]
     public void Parse_BadJsonIsUnavailableNotAnException()
     {
-        var snap = HermesJobs.Parse("not json");
+        var snap = GatewayJobs.Parse("not json");
         Assert.False(snap.Available);
         Assert.Equal("bad_response", snap.Reason);
         Assert.Empty(snap.Jobs);
@@ -66,7 +66,7 @@ public class HermesJobsTests
     [Fact]
     public async Task Fetch_UnreachableGatewayIsUnavailableNotAnException()
     {
-        var snap = await HermesJobs.FetchAsync(HermesStatus.Http, "http://127.0.0.1:1", "k", CancellationToken.None);
+        var snap = await GatewayJobs.FetchAsync(GatewayStatus.Http, "http://127.0.0.1:1", "k", CancellationToken.None);
         Assert.False(snap.Available);
         Assert.Equal("unreachable", snap.Reason);
     }

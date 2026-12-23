@@ -1,7 +1,7 @@
 import { ago, api, bridge, fmtHM, h, t } from '../main.js';
 import { W } from '../registry.js';
 import { every } from './helpers.js';
-import { failKind, failText, reasonText, staleLine } from './hermes-common.js';
+import { failKind, failText, reasonText, staleLine } from './gateway-common.js';
 
 // ---------------------------------------------------------------- Hermes status: the local Hermes gateway's state
 // The agent asks the Hermes gateway on this computer (read-only) and the widget reads /api/hermes-status: the state,
@@ -11,7 +11,7 @@ W['hermes-status'] = {
   needs: ['tick'],
   create(box) {
     let data = null, failed = false, lastKey = '';
-    box.append(h('div', 'w-title', t('w.hermes.title')));
+    box.append(h('div', 'w-title', t('w.gateway.title')));
     const body = h('div', 'hs-body');
     box.append(body);
     // A failed refresh keeps the last good reading (data is only replaced by a good answer) and marks it stale.

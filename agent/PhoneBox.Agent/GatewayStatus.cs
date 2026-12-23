@@ -18,7 +18,7 @@ public sealed record HermesStatusSnapshot(
         new(false, reason, null, 0, false, null);
 }
 
-public static class HermesStatus
+public static class GatewayStatus
 {
     /// <summary>The local API server (Hermes's default port); the key is read from the .env next to it.</summary>
     internal const string BaseUrl = "http://127.0.0.1:8642";

@@ -19,18 +19,18 @@ import sys
 from pathlib import Path
 
 OWNED = {
-    "agent/PhoneBox.Agent/HermesStatus.cs",
+    "agent/PhoneBox.Agent/GatewayStatus.cs",
     "agent/PhoneBox.Agent.Tests/HermesStatusTests.cs",
     "agent/PhoneBox.Agent.Tests/Fixtures/hermes-health.json",
-    "android/app/src/main/assets/www/widgets/hermes-status.js",
+    "android/app/src/main/assets/www/widgets/gateway-status.js",
     "android/app/src/main/assets/www/locale-zz-hermes.js",
-    "agent/PhoneBox.Agent/HermesSessions.cs",
+    "agent/PhoneBox.Agent/GatewaySessions.cs",
     "agent/PhoneBox.Agent.Tests/HermesSessionsTests.cs",
-    "agent/PhoneBox.Agent/HermesJobs.cs",
+    "agent/PhoneBox.Agent/GatewayJobs.cs",
     "agent/PhoneBox.Agent.Tests/HermesJobsTests.cs",
-    "android/app/src/main/assets/www/widgets/hermes-sessions.js",
-    "android/app/src/main/assets/www/widgets/hermes-jobs.js",
-    "android/app/src/main/assets/www/widgets/hermes-common.js",
+    "android/app/src/main/assets/www/widgets/gateway-sessions.js",
+    "android/app/src/main/assets/www/widgets/gateway-jobs.js",
+    "android/app/src/main/assets/www/widgets/gateway-common.js",
 }
 STOP = {
     "android/app/src/main/AndroidManifest.xml",
@@ -48,10 +48,10 @@ MARKERS = [
     ("agent/PhoneBox.Agent/widgets.json", '"hermes-status"'),
     ("agent/PhoneBox.Agent/Program.cs", "/api/hermes-jobs"),
     ("agent/PhoneBox.Agent/widgets.json", '"hermes-jobs"'),
-    ("android/app/src/main/assets/www/main.js", "widgets/hermes-jobs.js"),
+    ("android/app/src/main/assets/www/main.js", "widgets/gateway-jobs.js"),
     ("agent/PhoneBox.Agent/UsbLink.cs", "deskpanel.hermes.usb"),
     ("android/app/build.gradle.kts", "net.oxog.phonebox.deskpanel.hermes"),
-    ("android/app/src/main/assets/www/main.js", "widgets/hermes-status.js"),
+    ("android/app/src/main/assets/www/main.js", "widgets/gateway-status.js"),
     ("android/app/src/main/assets/www/style.css", ".w-hermes-status"),
 ]
 

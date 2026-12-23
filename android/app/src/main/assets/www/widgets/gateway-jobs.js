@@ -1,7 +1,7 @@
 import { LOCALE, api, fmtHM, h, t } from '../main.js';
 import { W } from '../registry.js';
 import { every } from './helpers.js';
-import { failKind, failText, reasonText, staleLine } from './hermes-common.js';
+import { failKind, failText, reasonText, staleLine } from './gateway-common.js';
 
 // ---------------------------------------------------------------- Hermes scheduled jobs: each job's status
 // The agent reads the local Hermes gateway's job list and returns status only: state, schedule and run times.
@@ -11,7 +11,7 @@ W['hermes-jobs'] = {
   needs: ['tick'],
   create(box) {
     let data = null, failed = false, lastKey = '';
-    box.append(h('div', 'w-title', t('w.hermes.jobsTitle')));
+    box.append(h('div', 'w-title', t('w.gateway.jobsTitle')));
     const body = h('div', 'hjb-body');
     box.append(body);
     const load = () => api('/hermes-jobs', 'GET', 8000).then((r) => { data = r; failed = false; }, (e) => { failed = failKind(e); return false; });

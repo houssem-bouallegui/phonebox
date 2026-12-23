@@ -1,7 +1,7 @@
 import { LOCALE, api, fmtHM, h, t } from '../main.js';
 import { W } from '../registry.js';
 import { every } from './helpers.js';
-import { failKind, failText, reasonText, staleLine } from './hermes-common.js';
+import { failKind, failText, reasonText, staleLine } from './gateway-common.js';
 
 const fmtTok = (v) => (v == null ? '—' : Math.round(v).toLocaleString(LOCALE));
 
@@ -12,7 +12,7 @@ W['hermes-sessions'] = {
   needs: ['tick'],
   create(box) {
     let data = null, failed = false, lastKey = '';
-    box.append(h('div', 'w-title', t('w.hermes.sessionsTitle')));
+    box.append(h('div', 'w-title', t('w.gateway.sessionsTitle')));
     const body = h('div', 'hsn-body');
     box.append(body);
     const load = () => api('/hermes-sessions', 'GET', 8000).then((r) => { data = r; failed = false; }, (e) => { failed = failKind(e); return false; });

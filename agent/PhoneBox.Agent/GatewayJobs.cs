@@ -10,7 +10,7 @@ public sealed record HermesJobsSnapshot(bool Available, string? Reason, IReadOnl
     public static HermesJobsSnapshot Unavailable(string reason) => new(false, reason, Array.Empty<HermesJobRow>());
 }
 
-public static class HermesJobs
+public static class GatewayJobs
 {
     /// <summary>Parses GET /api/jobs. A bad response is Unavailable, never an exception.</summary>
     public static HermesJobsSnapshot Parse(string json)

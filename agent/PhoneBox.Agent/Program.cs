@@ -1123,10 +1123,10 @@ app.MapGet("/api/github-stars", (GitHubStars stars, ConfigStore cfg) =>
 // from Hermes's .env and never leaves this computer.
 app.MapGet("/api/hermes-status", async (CancellationToken ct) =>
 {
-    var key = HermesStatus.ReadApiKey(HermesStatus.EnvPath);
+    var key = GatewayStatus.ReadApiKey(GatewayStatus.EnvPath);
     var s = key is null
         ? HermesStatusSnapshot.Unavailable("no_key")
-        : await HermesStatus.FetchAsync(HermesStatus.Http, HermesStatus.BaseUrl, key, ct);
+        : await GatewayStatus.FetchAsync(GatewayStatus.Http, GatewayStatus.BaseUrl, key, ct);
     return Results.Json(new
     {
         s.Available, s.Reason, s.GatewayState, s.ActiveAgents, s.GatewayBusy,
@@ -1138,11 +1138,11 @@ app.MapGet("/api/hermes-status", async (CancellationToken ct) =>
 // only; the key stays on the PC.
 app.MapGet("/api/hermes-sessions", async (CancellationToken ct) =>
 {
-    var key = HermesStatus.ReadApiKey(HermesStatus.EnvPath);
+    var key = GatewayStatus.ReadApiKey(GatewayStatus.EnvPath);
     var s = key is null
         ? HermesSessionsSnapshot.Unavailable("no_key")
         // shortcut: token totals cover only the newest 100 sessions, approximate by design; upgrade if the gateway adds a per-day total
-        : await HermesSessions.FetchAsync(HermesStatus.Http, HermesStatus.BaseUrl, key, 100, ct);
+        : await GatewaySessions.FetchAsync(GatewayStatus.Http, GatewayStatus.BaseUrl, key, 100, ct);
     return Results.Json(new
     {
         s.Available, s.Reason, activeModel = s.ActiveModel, tokensToday = s.TokensToday, tokensYesterday = s.TokensYesterday,
@@ -1153,10 +1153,10 @@ app.MapGet("/api/hermes-sessions", async (CancellationToken ct) =>
 // Scheduled Hermes jobs: status only (name, state, schedule, next and last run); the prompt, script and URLs never leave the PC.
 app.MapGet("/api/hermes-jobs", async (CancellationToken ct) =>
 {
-    var key = HermesStatus.ReadApiKey(HermesStatus.EnvPath);
+    var key = GatewayStatus.ReadApiKey(GatewayStatus.EnvPath);
     var s = key is null
         ? HermesJobsSnapshot.Unavailable("no_key")
-        : await HermesJobs.FetchAsync(HermesStatus.Http, HermesStatus.BaseUrl, key, ct);
+        : await GatewayJobs.FetchAsync(GatewayStatus.Http, GatewayStatus.BaseUrl, key, ct);
     return Results.Json(new
     {
         s.Available, s.Reason, jobs = s.Jobs,

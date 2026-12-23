@@ -4,7 +4,7 @@ using Xunit;
 namespace PhoneBox.Agent.Tests;
 
 // Parses the Hermes /api/sessions list for the phone's Sessions widget. Fixture uses the real field names with made-up values.
-public class HermesSessionsTests
+public class GatewaySessionsTests
 {
     private const string Fixture = """
     {"object":"list","has_more":false,"offset":0,"limit":3,"data":[
@@ -17,7 +17,7 @@ public class HermesSessionsTests
     [Fact]
     public void Parse_ReadsRecentSessionsNewestFirstWithoutTitleOrPreview()
     {
-        var snap = HermesSessions.Parse(Fixture);
+        var snap = GatewaySessions.Parse(Fixture);
 
         Assert.True(snap.Available);
         Assert.Equal(3, snap.Recent.Count);
@@ -32,7 +32,7 @@ public class HermesSessionsTests
     [Fact]
     public void Parse_BadJsonIsUnavailableNotAnException()
     {
-        var snap = HermesSessions.Parse("not json");
+        var snap = GatewaySessions.Parse("not json");
         Assert.False(snap.Available);
         Assert.Equal("bad_response", snap.Reason);
         Assert.Empty(snap.Recent);
@@ -42,7 +42,7 @@ public class HermesSessionsTests
     [Fact]
     public async Task Fetch_UnreachableGatewayIsUnavailableNotAnException()
     {
-        var snap = await HermesSessions.FetchAsync(HermesStatus.Http, "http://127.0.0.1:1", "k", 5, CancellationToken.None);
+        var snap = await GatewaySessions.FetchAsync(GatewayStatus.Http, "http://127.0.0.1:1", "k", 5, CancellationToken.None);
         Assert.False(snap.Available);
         Assert.Equal("unreachable", snap.Reason);
     }
@@ -50,7 +50,7 @@ public class HermesSessionsTests
     [Fact]
     public void Parse_EmptyListHasNoActiveModel()
     {
-        var snap = HermesSessions.Parse("{\"object\":\"list\",\"data\":[]}");
+        var snap = GatewaySessions.Parse("{\"object\":\"list\",\"data\":[]}");
         Assert.True(snap.Available);
         Assert.Empty(snap.Recent);
         Assert.Null(snap.ActiveModel);
@@ -72,7 +72,7 @@ public class HermesSessionsTests
             $"{{\"id\":\"e\",\"input_tokens\":999999,\"output_tokens\":1,\"last_active\":{Midnight(2) - 1}}}," +          // two days ago: ignored
             "{\"id\":\"f\",\"input_tokens\":5,\"output_tokens\":5}" +                                                       // no last_active: ignored
             "]}";
-        var snap = HermesSessions.Parse(tokens, Now);
+        var snap = GatewaySessions.Parse(tokens, Now);
         Assert.Equal(165, snap.TokensToday);
         Assert.Equal(1007, snap.TokensYesterday);
     }
@@ -80,7 +80,7 @@ public class HermesSessionsTests
     [Fact]
     public void TokenTotals_AreNullWhenUnavailable()
     {
-        var snap = HermesSessions.Parse("not json", Now);
+        var snap = GatewaySessions.Parse("not json", Now);
         Assert.Null(snap.TokensToday);
         Assert.Null(snap.TokensYesterday);
     }

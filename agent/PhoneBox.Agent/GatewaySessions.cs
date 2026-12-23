@@ -17,7 +17,7 @@ public sealed record HermesSessionsSnapshot(bool Available, string? Reason, IRea
     public static HermesSessionsSnapshot Unavailable(string reason) => new(false, reason, Array.Empty<HermesSessionRow>());
 }
 
-public static class HermesSessions
+public static class GatewaySessions
 {
     // Africa/Tunis is a fixed UTC+1 with no DST, so the local day is fixed by this offset.
     private static readonly TimeSpan TunisOffset = TimeSpan.FromHours(1);
