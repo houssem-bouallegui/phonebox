@@ -323,7 +323,7 @@ public sealed class AdbWakeTests : IDisposable
     {
         if (!OperatingSystem.IsLinux()) return;
         var fake = FakeAdb(MiuiUnlocked);
-        const string start = "-s FAKE1 shell am start -n net.oxog.phonebox.deskpanel/.MainActivity";
+        const string start = "-s FAKE1 shell am start -n net.oxog.phonebox.deskpanel.hermes/net.oxog.phonebox.deskpanel.MainActivity";
         var calls = await RunUntil(fake, Settings(fake, false, followComputerLock: true), c => c.Contains(start), () => locked);
         Assert.Equal(opens, calls.Contains(start));
         Assert.Equal(locked == true, calls.Contains("-s FAKE1 shell input keyevent KEYCODE_SLEEP"));
@@ -391,7 +391,7 @@ public sealed class AdbWakeTests : IDisposable
         await ApplyScreenAsync(adb, "FAKE1", locked: false);
         var calls = Calls();
         Assert.Equal(sent ? 1 : 0, calls.Count(c => c == MenuKey));
-        Assert.EndsWith("am start -n net.oxog.phonebox.deskpanel/.MainActivity", calls[^1]); // the panel opens either way
+        Assert.EndsWith("am start -n net.oxog.phonebox.deskpanel.hermes/net.oxog.phonebox.deskpanel.MainActivity", calls[^1]); // the panel opens either way
         if (sent) Assert.Equal(2, calls.Count(c => c == "-s FAKE1 shell dumpsys window")); // looked at twice before
     }
 

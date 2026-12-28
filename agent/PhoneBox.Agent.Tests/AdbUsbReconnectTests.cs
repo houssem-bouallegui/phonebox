@@ -377,8 +377,8 @@ public sealed class AdbUsbReconnectTests : IDisposable
         }
         am() {
           case "$*" in
-            *"USB_RECONNECT_WAKE -n net.oxog.phonebox.deskpanel/.UsbWakeReceiver --ez hold true") APPHELD=1 ;;
-            *"USB_RECONNECT_WAKE -n net.oxog.phonebox.deskpanel/.UsbWakeReceiver --ez hold false") APPHELD=0 ;;
+            *"USB_RECONNECT_WAKE -n net.oxog.phonebox.deskpanel.hermes/net.oxog.phonebox.deskpanel.UsbWakeReceiver --ez hold true") APPHELD=1 ;;
+            *"USB_RECONNECT_WAKE -n net.oxog.phonebox.deskpanel.hermes/net.oxog.phonebox.deskpanel.UsbWakeReceiver --ez hold false") APPHELD=0 ;;
             *) APPHELD=wrong ;;
           esac
           if [ $APP = 1 ] || [ $APPHELD = wrong ]; then echo "lock app $APPHELD at $T" >> "$PHONEBOX_DIR/calls"; fi

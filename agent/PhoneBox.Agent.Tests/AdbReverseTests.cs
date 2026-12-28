@@ -1173,12 +1173,12 @@ public sealed class AdbReverseTests : IDisposable
         var path = Path.Combine(_dir, "config.json");
         File.WriteAllText(path, JsonSerializer.Serialize(new { adbPath = fake, display = new { homeScreen = true, keepAwake = false, followComputerLock = false } }));
         using var adb = new AdbReverse(new ConfigStore(path), NullLogger<AdbReverse>.Instance);
-        const string home = "-s FAKE1 shell cmd package set-home-activity net.oxog.phonebox.deskpanel/.HomeAlias";
+        const string home = "-s FAKE1 shell cmd package set-home-activity net.oxog.phonebox.deskpanel.hermes/net.oxog.phonebox.deskpanel.HomeAlias";
         await Pass(adb);
         await Pass(adb);
         await Pass(adb);
         Assert.Single(Calls(), c => c == home);
-        Assert.Contains("-s FAKE2 shell cmd package set-home-activity net.oxog.phonebox.deskpanel/.HomeAlias", Calls());
+        Assert.Contains("-s FAKE2 shell cmd package set-home-activity net.oxog.phonebox.deskpanel.hermes/net.oxog.phonebox.deskpanel.HomeAlias", Calls());
     }
 
     /// <summary>
