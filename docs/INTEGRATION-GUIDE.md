@@ -33,7 +33,7 @@ probably several features.
 | Template | A ready page made of existing widgets. | `templates.json`; `tools/check-release.py` fails when the README count or the demo's `PAGES` list in `tools/pages/demo.js` disagree. |
 | Plugin | A folder that adds widgets to the catalog; declarative, reads only declared state and push keys, runs nothing on the computer. | `PluginStore.cs`, `PluginManifest.cs`, `PluginCatalog.cs`, `PluginApi.cs`; design in `docs/PLUGINS-DESIGN.md`. |
 | Escape hatches | A widget the user programs: Custom HTML (`html`), Command (`command`), Pushed value (`push`). | `widgets.json`, `widgets/pc.js` (`HTML_KINDS`). |
-| Strings | `t()` for interface keys, `tc()` for catalog and editor captions, `tp()` for panel labels. New strings go in a new `locale-zz-<name>.js`, listed in both `index.html` and `settings.html`, in all 25 languages. | `android/app/src/main/assets/www/`, `docs/DEVELOPMENT.md` (Translations), `tools/ui-tests/i18n*.spec.js`. |
+| Strings | `t()` for interface keys, `tc()` for catalog and editor captions, `tp()` for panel labels. New strings go in a new `locale-zz-<name>.js` in all 25 languages, added to the list `TEXTS` in `index.html` and as a script tag in `settings.html`. | `android/app/src/main/assets/www/`, `docs/DEVELOPMENT.md` (Translations), `tools/ui-tests/i18n*.spec.js`. |
 | Privacy and docs | Every new outbound connection has a row; user-visible behaviour has a line in the guide. | `PRIVACY.md` ("Connections made only when you use a feature"), `docs/GUIDE.md`, `docs/ROADMAP.md`. |
 
 Two facts that shape most decisions:
@@ -215,9 +215,9 @@ proposes targets; it does not consolidate anything.
 - **Rule:** a reader states which systems it supports and degrades to an empty state on the others; the phone never
   throws. Platform code lives in `*.Windows.cs`, `*.Linux.cs` and `Unix/`; checks use `OperatingSystem.IsWindows()`
   and friends. The Linux and macOS default pages are in `config.default.linux.json` and `config.default.macos.json`.
-- **Today:** Windows only: `computer-time`, `app-console`, `clipboard`, device batteries, phone mic, the screen
+- **Today:** Windows only: `computer-time`, `app-console`, `clipboard`, device batteries, the screen
   camera source. Linux only: `equalizer` (PipeWire), the artwork card, computer notifications, parec level meters.
-  macOS only: the phone bridge (clipboard, notifications). `spectrum` is Windows and Linux; `apps` is macOS and Linux.
+  macOS only: the phone bridge (clipboard, notifications). `spectrum` and the phone mic are Windows and Linux; `apps` is Windows, macOS and Linux.
 - **Gap:** this is in `desc` text and in `osName` branches of `loadInfo` in `settings.html` (hidden cards), not in
   data, so a Linux user can place a Windows-only widget and find an empty state. Target: the `needs` field with a
   `windows`/`linux`/`macos` value in `widgets.json` (SETTINGS-REDESIGN, PR 4) and one hidden-by-system list for cards.

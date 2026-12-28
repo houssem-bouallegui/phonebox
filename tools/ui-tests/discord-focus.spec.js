@@ -110,10 +110,12 @@ test('with the Channels option off there are no servers, channel keys or way bac
 
 test('a phone-sized widget stacks the two sides and keeps the buttons named', async ({ page }) => {
   await show(page, { size: { w: 6, h: 6 }, viewport: { width: 780, height: 360 } });
-  const left = page.locator('.dcf-left'), right = page.locator('.dcf-right');
-  await expect(left).toBeVisible();
-  const [l, r] = [await left.boundingBox(), await right.boundingBox()];
-  expect(r.y).toBeGreaterThan(l.y + l.height - 2); // stacked, not side by side
+  await expect(page.locator('.dcf-left')).toBeVisible();
+  // both in one go, and again if the widget is being drawn anew just then
+  await expect.poll(() => page.evaluate(() => {
+    const [l, r] = ['.dcf-left', '.dcf-right'].map((s) => document.querySelector(s)?.getBoundingClientRect());
+    return !!l?.height && !!r?.height && r.top > l.bottom - 2;
+  })).toBe(true); // stacked, not side by side
   await expect(page.locator('.dcf-call.mute .dcf-cl')).toBeHidden();
   await expect(page.locator('.dcf-call.mute')).toHaveAttribute('aria-label', /.+/);
 });
@@ -123,14 +125,20 @@ test('a redraw keeps the scrolled place on the right side', async ({ page }) => 
   await show(page, { size: { w: 12, h: 2 }, viewport: { width: 780, height: 360 } });
   const right = page.locator('.dcf-right');
   await expect(page.locator('.dcf-chan').first()).toBeVisible();
-  const max = await right.evaluate((el) => el.scrollHeight - el.clientHeight);
-  expect(max).toBeGreaterThan(10);
-  await right.evaluate((el) => { el.scrollTop = el.scrollHeight; });
-  const before = await right.evaluate((el) => el.scrollTop);
+  // the first polls still draw the widget: scroll until the place holds, so the redraw under test is the mic's
+  const top = () => right.evaluate((el) => el.scrollTop);
+  let before = 0;
+  await expect(async () => {
+    before = await right.evaluate((el) => { el.scrollTop = el.scrollHeight; return el.scrollTop; });
+    expect(before).toBeGreaterThan(10);
+    await page.waitForTimeout(300);
+    expect(await top()).toBe(before);
+    expect(await right.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(before + 1);
+  }).toPass({ timeout: 15_000 });
   // a change that redraws the widget (the mic): the place stays
   await page.locator('.dcf-call.mute').click();
   await expect(page.locator('.dcf-call.mute')).toHaveClass(/\bon\b/);
-  expect(await page.locator('.dcf-right').evaluate((el) => el.scrollTop)).toBe(before);
+  expect(await top()).toBe(before);
 });
 
 test('leaving the share tab for the server list drops the shared app name too', async ({ page }) => {

@@ -13,7 +13,8 @@ namespace PhoneBox.Agent;
 public sealed class PairingCodes
 {
     public const long LifetimeMs = 5 * 60_000;
-    /// <summary>Wrong codes before the current one is dropped (a code has 128 random bits; this only stops noise).</summary>
+    /// <summary>Wrong tries before a short code, one for typing, is dropped. A phone's code has 128 random bits: no number of
+    /// tries finds it, so it stays until it is used or runs out.</summary>
     public const int MaxFailures = 10;
 
     private readonly Lock _lock = new();
@@ -22,6 +23,7 @@ public sealed class PairingCodes
     private int _failures;
     private long _claims;
     private long _attempt; // numbers each Start, so a late cancel from an old dialog cannot end a newer pairing
+    private bool _viewOnly; // what the browser that claims the current code may do (see BrowserPanel)
     private Func<string>? _newCode; // null: the phone's 128-bit code; the browser panel's is short, for typing
 
     /// <summary>The browser panel's codes (#41): a store of their own, so a browser code never claims the phone's key on
@@ -33,7 +35,7 @@ public sealed class PairingCodes
     public long Claims => Interlocked.Read(ref _claims);
 
     /// <summary>Starts a new pairing; the previous code stops working.</summary>
-    public (string Code, long ExpiresAt, long Attempt) Start(long nowMs)
+    public (string Code, long ExpiresAt, long Attempt) Start(long nowMs, bool viewOnly = false)
     {
         var code = _newCode?.Invoke()
             ?? Convert.ToBase64String(RandomNumberGenerator.GetBytes(16)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
@@ -42,6 +44,7 @@ public sealed class PairingCodes
             _code = Encoding.UTF8.GetBytes(code);
             _expiresAt = nowMs + LifetimeMs;
             _failures = 0;
+            _viewOnly = viewOnly;
             return (code, _expiresAt, ++_attempt);
         }
     }
@@ -50,18 +53,23 @@ public sealed class PairingCodes
     public void Cancel(long attempt) { lock (_lock) if (attempt == _attempt) _code = null; }
 
     /// <summary>True once for the current, unexpired code; a used, expired or wrong code returns false.</summary>
-    public bool Claim(string? code, long nowMs)
+    public bool Claim(string? code, long nowMs) => Claim(code, nowMs, out _);
+
+    /// <summary>As <see cref="Claim(string?, long)"/>; <paramref name="viewOnly"/> is what the code was started with.</summary>
+    public bool Claim(string? code, long nowMs, out bool viewOnly)
     {
+        viewOnly = false;
         lock (_lock)
         {
             if (_code is null || string.IsNullOrEmpty(code)) return false;
             if (nowMs > _expiresAt) { _code = null; return false; }
             if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(code), _code))
             {
-                if (++_failures >= MaxFailures) _code = null;
+                if (_newCode is not null && ++_failures >= MaxFailures) _code = null;
                 return false;
             }
             _code = null; // one phone per code
+            viewOnly = _viewOnly;
             Interlocked.Increment(ref _claims);
             return true;
         }

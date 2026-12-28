@@ -591,7 +591,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.unread": "{n} okunmamış",
       "w.discord.inVoice": "Kanalda {n} kişi",
       "w.discord.clear": "Temizle",
-      "w.discord.dmCount": "DM {n}"
+      "w.discord.dmCount": "DM {n}",
+      "s.opencode.shareConversation": "OpenCode sohbetini telefonda göster (varsayılan olarak kapalı; girdileriniz ve asistanın yanıtları yalnızca telefonunuza gönderilir)",
+      "s.opencode.chat": "Telefonun bir OpenCode oturumuna girdi göndermesine izin ver (varsayılan olarak kapalı; girdi bir JSON gövdesiyle gider, yaklaşık 16 KB)"
     },
     "catalog": {
       "Equalizer": "Ekolayzır",
@@ -804,7 +806,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Entities": "Varlıklar",
       "European air quality index and pollutants for the configured location.": "Ayarlanan konum için Avrupa hava kalitesi indeksi ve kirleticiler.",
       "Every (seconds)": "Aralık (saniye)",
-      "Every application installed on the computer (macOS and Linux), with search; tap one to open it or bring it forward.": "Bilgisayarda kurulu tüm uygulamalar (macOS ve Linux), aramayla; açmak veya öne getirmek için birine dokunun.",
+      "Applications installed on the computer (Windows, macOS and Linux), with search; tap one to open it or bring it forward.": "Bilgisayarda kurulu tüm uygulamalar (Windows, macOS ve Linux), aramayla; açmak veya öne getirmek için birine dokunun.",
       "Exchange rates": "Döviz kurları",
       "Exchange rates, crypto prices and Hacker News.": "Döviz kurları, kripto para fiyatları ve Hacker News.",
       "External mixer": "Harici mikser",
@@ -1313,6 +1315,17 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Yeni bildirim yokken gizle (yanındaki widget'lar yerini alır)"
     },
     "panel": {
+      "Nothing to send.": "Gönderilecek bir şey yok.",
+      "That message is too long (about 16 KB at most).": "O ileti çok uzun (en fazla yaklaşık 16 KB).",
+      "That session id is not valid.": "O oturum kimliği geçersiz.",
+      "That OpenCode session is no longer listed.": "O OpenCode oturumu artık listelenmiyor.",
+      "That OpenCode session was not found.": "O OpenCode oturumu bulunamadı.",
+      "OpenCode answered with an error.": "OpenCode bir hatayla yanıtladı.",
+      "The prompt could not be sent.": "Girdi gönderilemedi.",
+      "Message…": "İleti…",
+      "Send": "Gönder",
+      "Done": "Tamam",
+      "Chat failed": "Sohbet başarısız",
       "Equalizer": "Ekolayzır",
       "Equalizer on": "Ekolayzır açık",
       "{name} Hz": "{name} Hz",
@@ -1578,7 +1591,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Task Runner": "Görev çalıştırıcı",
       "Temperature": "Sıcaklık",
       "The PC did not answer": "Bilgisayar yanıt vermedi",
-      "The apps list is available on macOS and Linux for now": "Uygulama listesi şimdilik yalnızca macOS ve Linux'ta var",
+      "The apps list is available on Windows, macOS and Linux": "Uygulama listesi Windows, macOS ve Linux'ta kullanılabilir",
       "The computer did not answer": "Bilgisayar cevap vermedi",
       "The conversation is off. Turn it on in Settings › Claude Code › Show the conversation on the phone.": "Konuşma kapalı. Ayarlar › Claude Code › Konuşmayı telefonda göster bölümünden açın.",
       "Time": "Saat",

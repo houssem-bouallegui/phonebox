@@ -1,10 +1,9 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
-using System.Net.Http.Headers;
-using System.Security.Authentication;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace PhoneBox.Agent;
@@ -63,9 +62,11 @@ public sealed record UnraidAlert(string Level, string? Subject, string? Text, lo
 /// A Docker container: its name, its state (RUNNING, PAUSED or EXITED), its health when it has a health check (Docker
 /// says it only in the status text, "Up 2 days (unhealthy)"), whether it starts on its own, and from the same text how
 /// long it has been up (<paramref name="UpSec"/>), or how long ago it stopped and with which exit code. Docker rounds
-/// those times to one unit ("47 hours", "2 days", "About an hour"): they are rough, in seconds.
+/// those times to one unit ("47 hours", "2 days", "About an hour"): they are rough, in seconds. <paramref name="Icon"/>
+/// is what the phone asks its picture by; the picture's address, <paramref name="IconUrl"/>, stays on the computer.
 /// </summary>
-public sealed record UnraidContainer(string Name, string State, bool? Healthy, bool? AutoStart, long? UpSec = null, long? StoppedSec = null, int? ExitCode = null);
+public sealed record UnraidContainer(string Name, string State, bool? Healthy, bool? AutoStart, long? UpSec = null, long? StoppedSec = null, int? ExitCode = null,
+    string? Icon = null, [property: JsonIgnore] string? IconUrl = null);
 
 /// <summary>
 /// Turns the Unraid API's answers into what the widget shows. Pure, so the tests feed it saved answers. Every field is
@@ -91,7 +92,9 @@ internal static class UnraidReport
 
     /// <summary>
     /// The query of one round: the server and the storage always (the overview's health and every view need them), the
-    /// notifications for an overview or the alerts, the containers only for a Docker view. Never the root <c>disks</c>
+    /// notifications for an overview or the alerts, the containers for an overview or a Docker view, with their pictures'
+    /// addresses ("icons" in <paramref name="leaveOut"/> leaves those out: an older API does not have the field, and refuses
+    /// the whole query for it). Never the root <c>disks</c>
     /// query: it lists the disks through a path that runs SMART commands, which can wake a sleeping disk.
     /// </summary>
     internal static string Query(TrueNasMonitor.Views views, IReadOnlyCollection<string>? leaveOut = null)
@@ -107,7 +110,7 @@ internal static class UnraidReport
             parts.Add("notifications { overview { unread { info warning alert } } warningsAndAlerts { subject title description importance timestamp } }");
         else if (views.HasFlag(TrueNasMonitor.Views.Overview) && Wanted("notifications"))
             parts.Add("notifications { overview { unread { info warning alert } } }");
-        if (ReadsDocker(views) && Wanted("docker")) parts.Add("docker { containers { names state status autoStart } }");
+        if (ReadsDocker(views) && Wanted("docker")) parts.Add("docker { containers { names state status autoStart" + (Wanted("icons") ? " iconUrl" : "") + " } }");
         return "{ " + string.Join(" ", parts) + " }";
     }
 
@@ -140,7 +143,7 @@ internal static class UnraidReport
         var data = root.TryGetProperty("data", out var d) && d.ValueKind == JsonValueKind.Object ? d : (JsonElement?)null;
         if (data is { } ok) return new(ok, null, [.. failed.Keys], failed);
         // the query itself was refused: a field this version does not have, or not GraphQL at all
-        if (codes.Count == 0 || codes.Contains("GRAPHQL_VALIDATION_FAILED") || codes.Contains("GRAPHQL_PARSE_FAILED")) return new(null, "notUnraid", []);
+        if (codes.Count == 0 || codes.Contains("GRAPHQL_VALIDATION_FAILED") || codes.Contains("GRAPHQL_PARSE_FAILED")) return new(null, "notUnraid", [], Refused: codes.Contains("GRAPHQL_VALIDATION_FAILED"));
         if (!unplaced && failed.Count > 0 && failed.Keys.All(Optional.Contains)) return new(null, "partial", [.. failed.Keys], failed);
         return new(null, codes.Contains("FORBIDDEN") ? "role" : "other", []);
     }
@@ -232,7 +235,8 @@ internal static class UnraidReport
         var running = status is "RUNNING" or "PAUSED";
         var done = status is "COMPLETED" or "CANCELLED" or "FAILED";
         int? progress = running && Long(c, "progress") is { } p ? (int)Math.Min(100, p) : null;
-        long? ended = done && started is { } s && Long(c, "duration") is { } d ? s + d * 1000 : null;
+        long? ended = done && started is { } s && Long(c, "duration") is { } d
+            && d <= (long.MaxValue - Math.Max(0L, s)) / 1000 ? s + d * 1000 : null;
         return new UnraidCheck(status, progress, Long(c, "errors"), status == "NEVER_RUN" ? null : started, ended);
     }
 
@@ -276,7 +280,10 @@ internal static class UnraidReport
             var status = Text(c, "status", 160) ?? "";
             bool? healthy = status.Contains("(unhealthy)", StringComparison.Ordinal) ? false : status.Contains("(healthy)", StringComparison.Ordinal) ? true : null;
             var (up, stopped, code) = Since(status);
-            containers.Add(new UnraidContainer(name, Text(c, "state", 16) ?? "UNKNOWN", healthy, Bool(c, "autoStart"), up, stopped, code));
+            // asked with one more character than is kept: an address cut short would be another one
+            var icon = Text(c, "iconUrl", 2049) is { Length: <= 2048 } url ? UnraidIcons.Usable(url) : null;
+            containers.Add(new UnraidContainer(name, Text(c, "state", 16) ?? "UNKNOWN", healthy, Bool(c, "autoStart"), up, stopped, code,
+                icon is null ? null : UnraidIcons.Id(icon), icon));
         }
         return containers.OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase).Take(64).ToList();
     }
@@ -349,97 +356,54 @@ internal static class UnraidReport
 /// <summary>
 /// An answer's data, or the kind of its failure; <paramref name="Failed"/> the top-level parts that failed, and
 /// <paramref name="Why"/> for each of them "role" (the key's role may not read it) or "other".
+/// <paramref name="Refused"/>: the server did not run the query, as it asks for a field its version does not have.
 /// </summary>
-internal sealed record UnraidAnswer(JsonElement? Data, string? Kind, string[] Failed, IReadOnlyDictionary<string, string>? Why = null);
+internal sealed record UnraidAnswer(JsonElement? Data, string? Kind, string[] Failed, IReadOnlyDictionary<string, string>? Why = null,
+    bool Refused = false);
 
 /// <summary>
 /// The Unraid API of one server: <c>POST https://host:port/graphql</c> with the key in the <c>x-api-key</c> header. The
-/// connection goes only to a local address and only to the pinned certificate (<see cref="TrueNasRpc.PinnedHandler"/>), so
+/// connection goes only to a local address and only to the pinned certificate (<see cref="NasHttp"/>), so
 /// the key never leaves for anywhere else. It sends queries only, never a mutation.
 /// </summary>
 internal sealed class UnraidApi : IDisposable
 {
-    /// <summary>The largest answer read: 64 containers and 20 alerts stay far below it.</summary>
-    internal const int MaxAnswerBytes = 4 * 1024 * 1024;
-    private readonly HttpClient _http;
+    private readonly NasHttp _http;
     private readonly Uri _url;
     private readonly string _key;
-    private readonly TrueNasRpc.Trust _trust;
-    private readonly string _pin;
-    private readonly TimeSpan _deadline;
 
     internal UnraidApi(TrueNasServer s, Func<string, CancellationToken, Task<IPAddress[]>> resolve, TrueNasRpc.Trust trust, TimeSpan? deadline = null)
     {
-        _pin = s.Fingerprint ?? throw new TrueNasFailure("config");
         _key = s.ApiKey ?? throw new TrueNasFailure("config");
-        _trust = trust;
-        _deadline = deadline ?? TimeSpan.FromSeconds(15);
-        // the deadline is per query, in QueryAsync: HttpClient.Timeout would stop at the headers, the body being a stream
-        _http = new HttpClient(TrueNasRpc.PinnedHandler(_pin, resolve, trust)) { Timeout = Timeout.InfiniteTimeSpan };
-        var host = s.Host!.Contains(':') ? $"[{s.Host}]" : s.Host;
-        _url = new Uri($"https://{host}:{s.Port}/graphql");
+        _http = new NasHttp(s, resolve, trust, "notUnraid", deadline);
+        _url = NasHttp.Url(s, "/graphql");
     }
 
-    /// <summary>
-    /// Sends one query and answers the parsed reply. An HTTP failure becomes a <see cref="TrueNasFailure"/> with a kind; the
-    /// whole query, the answer's body included, has one deadline, and passing it is a timeout, while the caller's own cancel
-    /// stays a cancel.
-    /// </summary>
+    /// <summary>Sends one query and answers the parsed reply; a failure becomes a <see cref="TrueNasFailure"/> with a kind.</summary>
     internal async Task<JsonElement> QueryAsync(string query, CancellationToken ct)
     {
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        deadline.CancelAfter(_deadline);
         using var req = new HttpRequestMessage(HttpMethod.Post, _url)
         {
             Content = new StringContent(JsonSerializer.Serialize(new { query }), Encoding.UTF8, "application/json"),
         };
         req.Headers.TryAddWithoutValidation("x-api-key", _key);
-        req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        req.Headers.UserAgent.ParseAdd("PhoneBox/" + AppPaths.Version);
-        HttpResponseMessage res;
-        try { res = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, deadline.Token); }
-        catch (Exception e) when (!ct.IsCancellationRequested) { throw Failure(e, deadline); }
-        using (res)
-        {
-            var code = (int)res.StatusCode;
-            // Strict mode sends every request to the server's myunraid.net name
-            if (code is >= 300 and < 400) throw new TrueNasFailure(TrueNasConfig.IsMyUnraid(res.Headers.Location?.IsAbsoluteUri == true ? res.Headers.Location.Host : null) ? "strict" : "notUnraid");
-            if (code == 401) throw new TrueNasFailure("auth");
-            if (code == 403) throw new TrueNasFailure("role");
-            if (code >= 500) throw new TrueNasFailure("other");
-            // GraphQL answers its errors with 200, a query it cannot run with 400: anything else is not this API
-            if (code is not (200 or 400)) throw new TrueNasFailure("notUnraid");
-            try
-            {
-                await using var body = await res.Content.ReadAsStreamAsync(deadline.Token);
-                using var buffer = new MemoryStream();
-                var chunk = new byte[64 * 1024];
-                for (int n; (n = await body.ReadAsync(chunk, deadline.Token)) > 0;)
-                {
-                    if (buffer.Length + n > MaxAnswerBytes) throw new TrueNasFailure("other");
-                    buffer.Write(chunk, 0, n);
-                }
-                using var doc = JsonDocument.Parse(buffer.ToArray());
-                return doc.RootElement.Clone();
-            }
-            catch (JsonException) { throw new TrueNasFailure("notUnraid"); }
-            catch (Exception e) when (e is not TrueNasFailure && !ct.IsCancellationRequested) { throw Failure(e, deadline); }
-        }
+        return await _http.SendAsync(req, Refused, ct);
     }
 
-    /// <summary>
-    /// The kind of a failed query: past the deadline it is a timeout, whatever the exception (a read stopped by it can come
-    /// as an aborted socket); else what the exception says.
-    /// </summary>
-    private TrueNasFailure Failure(Exception e, CancellationTokenSource deadline) =>
-        new(deadline.IsCancellationRequested ? "timeout" : KindOf(e, _trust, _pin));
+    private static string? Refused(HttpResponseMessage res) => (int)res.StatusCode switch
+    {
+        // Strict mode sends every request to the server's myunraid.net name
+        >= 300 and < 400 => TrueNasConfig.IsMyUnraid(res.Headers.Location?.IsAbsoluteUri == true ? res.Headers.Location.Host : null) ? "strict" : "notUnraid",
+        401 => "auth",
+        403 => "role",
+        >= 500 => "other",
+        // GraphQL answers its errors with 200, a query it cannot run with 400: anything else is not this API
+        200 or 400 => null,
+        _ => "notUnraid",
+    };
 
     /// <summary>The kind of a failed request, as for a TrueNAS connection; never its text, which names the address.</summary>
-    internal static string KindOf(Exception e, TrueNasRpc.Trust trust, string? pin) => TrueNasRpc.KindOf(e, trust, pin) switch
-    {
-        "notTrueNas" => "notUnraid",
-        var kind => kind,
-    };
+    internal static string KindOf(Exception e, TrueNasRpc.Trust trust, string? pin) => NasHttp.KindOf(e, trust, pin, "notUnraid");
 
     public void Dispose() => _http.Dispose();
 }
@@ -459,6 +423,8 @@ public sealed class UnraidMonitor(ConfigStore config, ILogger<UnraidMonitor> log
         public required string Signature;
         public required TrueNasMonitor.Views Shows;
         public required CancellationTokenSource Stop;
+        /// <summary><see cref="Stop"/>'s token, still readable once the link has ended.</summary>
+        public required CancellationToken Life;
         private readonly object _gate = new();
         private bool _ended;
         public void Cancel() { lock (_gate) if (!_ended) Stop.Cancel(); }
@@ -474,6 +440,8 @@ public sealed class UnraidMonitor(ConfigStore config, ILogger<UnraidMonitor> log
         public volatile IReadOnlyList<UnraidAlert>? Alerts;
         public volatile IReadOnlyList<UnraidContainer>? Docker;
         public volatile IReadOnlyDictionary<string, string>? Unanswered;
+        /// <summary>This server's API has no container pictures: not asked again until the next connection.</summary>
+        public volatile bool NoIcons;
     }
 
     private readonly ConcurrentDictionary<string, Link> _links = new(StringComparer.OrdinalIgnoreCase);
@@ -484,6 +452,24 @@ public sealed class UnraidMonitor(ConfigStore config, ILogger<UnraidMonitor> log
     internal TimeSpan MaxRetry { get; init; } = TimeSpan.FromMinutes(5);
     internal TimeSpan ConfigCheck { get; init; } = TimeSpan.FromSeconds(1);
     internal Func<string, CancellationToken, Task<IPAddress[]>> Resolve { get; init; } = Dns.GetHostAddressesAsync;
+
+    internal UnraidIcons Icons { get; init; } = new();
+
+    /// <summary>The picture of a container the last read gave out, by its id; null for any other id.</summary>
+    public async Task<(byte[] Data, string Type)?> Icon(string? id, CancellationToken ct)
+    {
+        // as in Status: only the servers in the settings now, and not what a link read before its server's address or key changed
+        (string Url, CancellationToken Life)? Find()
+        {
+            var cfg = config.Get().TrueNas;
+            if (id is null || !cfg.Enabled) return null;
+            foreach (var s in cfg.Servers)
+                if (_links.GetValueOrDefault(s.Name!) is { } link && link.Signature == TrueNasMonitor.Signature(s)
+                    && link.Docker?.FirstOrDefault(c => c.Icon == id)?.IconUrl is { } url) return (url, link.Life);
+            return null;
+        }
+        return Find() is { } icon ? await Icons.GetAsync(icon.Url, () => Find()?.Url == icon.Url, icon.Life, ct) : null;
+    }
 
     /// <summary>One server's status, as this reader knows it.</summary>
     internal UnraidServerStatus Status(TrueNasConfig cfg, TrueNasServer s)
@@ -514,12 +500,14 @@ public sealed class UnraidMonitor(ConfigStore config, ILogger<UnraidMonitor> log
                         link.Cancel();
                         _links.TryRemove(key, out _);
                     }
+                if (!wanted.Values.Any(w => UnraidReport.ReadsDocker(w.Views))) Icons.Clear();
                 foreach (var (key, (server, views)) in wanted)
                 {
                     if (_links.ContainsKey(key)) continue;
-                    var link = new Link { Signature = TrueNasMonitor.Signature(server), Shows = views, Stop = CancellationTokenSource.CreateLinkedTokenSource(ct) };
+                    var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    var token = stop.Token;
+                    var link = new Link { Signature = TrueNasMonitor.Signature(server), Shows = views, Stop = stop, Life = token };
                     _links[key] = link;
-                    var token = link.Stop.Token;
                     _ = Task.Run(async () =>
                     {
                         try { await RunAsync(server, link, token); }
@@ -534,6 +522,7 @@ public sealed class UnraidMonitor(ConfigStore config, ILogger<UnraidMonitor> log
         {
             foreach (var link in _links.Values) link.Cancel();
             _links.Clear();
+            Icons.Clear();
         }
     }
 
@@ -550,6 +539,7 @@ public sealed class UnraidMonitor(ConfigStore config, ILogger<UnraidMonitor> log
                 if (s.Fingerprint is null || s.ApiKey is null) throw new TrueNasFailure("config");
                 link.State = TrueNasMonitor.Connecting;
                 using var api = new UnraidApi(s, Resolve, new TrueNasRpc.Trust());
+                link.NoIcons = false; // the server may have been updated since
                 var reported = link.ErrorKind is not null;
                 while (!ct.IsCancellationRequested)
                 {
@@ -580,18 +570,30 @@ public sealed class UnraidMonitor(ConfigStore config, ILogger<UnraidMonitor> log
     /// <summary>
     /// One round: one query for the shown views. When only optional parts failed (the notifications, the containers) and
     /// took the whole answer with them, it asks once more without them, and their views say so; the storage still shows.
+    /// An API too old to know the containers' pictures refuses the query: it is asked again without them.
     /// </summary>
     private static async Task ReadAsync(UnraidApi api, Link link, CancellationToken ct)
     {
         var views = link.Shows;
-        var answer = UnraidReport.Answer(await api.QueryAsync(UnraidReport.Query(views), ct));
+        // for an overview too, which draws none: the settings' live preview can show the Docker view before it is saved. Only
+        // the addresses are read here; a picture is downloaded when a widget asks for it
+        var icons = UnraidReport.ReadsDocker(views) && !link.NoIcons;
+        async Task<UnraidAnswer> Ask(params string[] leaveOut) =>
+            UnraidReport.Answer(await api.QueryAsync(UnraidReport.Query(views, icons ? leaveOut : [.. leaveOut, "icons"]), ct));
+        var answer = await Ask();
+        if (icons && answer.Refused) // only then: one odd answer must not take the pictures away until the next connection
+        {
+            icons = false;
+            answer = await Ask();
+            link.NoIcons = !answer.Refused;
+        }
         // the optional parts that did not answer, and why: those the first answer lost, then those the second one did
         var unanswered = new Dictionary<string, string>(StringComparer.Ordinal);
         void Note(UnraidAnswer a) { foreach (var (part, why) in a.Why ?? new Dictionary<string, string>()) if (UnraidReport.Optional.Contains(part)) unanswered[part] = why; }
         Note(answer);
         if (answer is { Data: null, Kind: "partial" })
         {
-            answer = UnraidReport.Answer(await api.QueryAsync(UnraidReport.Query(views, answer.Failed), ct));
+            answer = await Ask(answer.Failed);
             Note(answer);
         }
         if (answer.Data is not { } data) throw new TrueNasFailure(answer.Kind is null or "partial" ? "other" : answer.Kind);

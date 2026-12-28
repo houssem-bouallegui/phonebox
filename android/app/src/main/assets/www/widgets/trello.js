@@ -1,8 +1,15 @@
-import { API, LOCALE, PANEL_HEADERS, api, h, t, toast } from '../main.js';
+import { API, I18n, LOCALE, PANEL_HEADERS, api, h, pulseShown, t, toast, clockNow, wallNow, wallShift, wallTime } from '../main.js';
 import { W } from '../registry.js';
 import { every } from './helpers.js';
+import { createTaskLists } from './task-lists.js';
 
-// ---------------------------------------------------------------- Task board: my Trello cards by due date
+// ---------------------------------------------------------------- Task board: Trello, GitHub, Microsoft To Do, Jira or Linear
+// Microsoft boards fetch only their chosen view while visible. Dates are calendar days, not Trello timestamps.
+// Other visible To Do boards pick up a change on their next update. Hidden boards wait until shown.
+let todoVersion = 0;
+const VIEWS = new Map([['all', 'All tasks'], ['today', 'Due today'], ['important', 'Important'],
+  ['planned', 'Planned'], ['completed', 'Completed']]);
+
 // The agent reads the open cards assigned to the user (Settings › General › Trello, docs/TRELLO.md), read-only, every five
 // minutes while a widget or a rule uses them, so the widget reads /api/trello: each card's id, title, due date, whether
 // it is done, its board, list and labels. Never a description, a comment, a member or a link. With "open" on, a tap asks
@@ -21,13 +28,19 @@ export function listedBoards(text) {
   return String(text ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 }
 
-/** Which group a card goes in, on the phone's clock: overdue, today, soon (the next 7 days), later or none (no due date). */
-export function dueGroup(card, now = Date.now()) {
+/** Which group a card goes in, on the panel's clock: overdue, today, soon (the next 7 days), later or none (no due date). */
+export function dueGroup(card, now = clockNow()) {
   if (card.due == null) return 'none';
-  const end = new Date(now); end.setHours(24, 0, 0, 0);
+  if (card.date) { // a day without a time: compared as a day, whatever the clocks do in between
+    const today = wallTime(now); today.setHours(12, 0, 0, 0);
+    const days = Math.round((new Date(card.date + 'T12:00').getTime() - today.getTime()) / 86_400_000);
+    return days < 0 && !card.done ? 'overdue' : days <= 0 ? 'today' : days <= 6 ? 'soon' : 'later';
+  }
+  const due = wallTime(card.due).getTime(), end = wallTime(now); end.setHours(24, 0, 0, 0);
   if (card.due < now && !card.done) return 'overdue';
-  if (card.due < end.getTime()) return 'today';
-  return card.due < end.getTime() + 6 * 86_400_000 ? 'soon' : 'later';
+  if (due < end.getTime()) return 'today';
+  end.setDate(end.getDate() + 6); // days, not hours: the clocks may change in between
+  return due < end.getTime() ? 'soon' : 'later';
 }
 
 /** The cards a widget shows, in the agent's order (soonest first): its boards, done ones and undated ones only if asked. */
@@ -40,13 +53,14 @@ export function shownCards(cards, o, listed = listedBoards(o.boards)) {
 /** The time for a card due today (also one already past today), else the day and month. */
 function when(card) {
   if (card.due == null) return '';
-  const d = new Date(card.due);
-  return d.toDateString() === new Date().toDateString()
+  if (card.date) return new Date(card.date + 'T12:00').toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' });
+  const d = wallTime(card.due);
+  return d.toDateString() === wallNow().toDateString()
     ? d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })
     : d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' });
 }
 
-function row(card, canOpen, open) {
+function row(card, canOpen, open, complete, pending) {
   const group = dueGroup(card);
   const labels = h('span', 'tb-labels', ...(card.labels || []).slice(0, 4).map((l) => {
     const dot = h('span', 'tb-label');
@@ -57,25 +71,83 @@ function row(card, canOpen, open) {
   }));
   const el = h(canOpen ? 'button' : 'div', `tb-row tb-${group}${card.done ? ' tb-done' : ''}`,
     labels,
-    h('span', 'tb-main', h('span', 'tb-name', card.name), h('span', 'tb-where', `${card.board} · ${card.list}`)),
+    h('span', 'tb-main', h('span', 'tb-name', card.star ? '★ ' + card.name : card.name), h('span', 'tb-where', card.board ? `${card.board} · ${card.list}` : card.list)),
     h('span', 'tb-due', card.done ? '✓' : when(card)));
-  el.dataset.card = card.id;
+  if (complete && card.task && !card.done) {
+    const tick = h('input', 'tb-check');
+    tick.type = 'checkbox';
+    tick.dataset.task = card.task;
+    tick.setAttribute('aria-label', t('todo.complete') + ' · ' + card.name);
+    tick.disabled = pending.has(card.task);
+    tick.onclick = (event) => {
+      event.preventDefault();
+      tick.disabled = true;
+      complete(card.task);
+    };
+    el.prepend(tick);
+  }
+  if (card.id) el.dataset.card = card.id;
   if (canOpen) { el.type = 'button'; el.onclick = () => open(card); }
   return el;
 }
 
+/** A Jira or Linear issue as a card: its due date is a day without a time, as in To Do. */
+const issueCard = (i) => ({ id: i.key, name: i.summary, date: i.due, list: [i.key, i.status, i.priority].filter(Boolean).join(' · ') });
+
 W.trello = {
   needs: ['tick'],
   create(box, { o, w, page }) {
+    if (o.source === 'github') return createTaskLists(box, { o, w, page });
+    const todo = o.source === 'todo';
+    const issues = o.source === 'jira' || o.source === 'linear'; // docs/JIRA.md, docs/LINEAR.md: the same answers under their own names
+    const mine = '?widget=' + encodeURIComponent(page.id + '/' + w.id);
+    const path = todo ? '/todo' + mine : issues ? `/${o.source}` + mine : '/trello';
     const listed = listedBoards(o.boards);
     let data = null, failed = false, lastKey = '', busy = false;
-    const title = h('div', 'w-title', t('w.trello.title'), h('span', 'w-sub', ''));
+    const heading = todo ? I18n.tc(VIEWS.get(o.view) || 'All tasks') : t('w.trello.title');
+    const title = h('div', 'w-title', todo ? h('span', 'tb-heading', heading) : heading, h('span', 'w-sub', ''));
     const body = h('div', 'tb-body');
     box.append(title, body);
-    const load = () => api('/trello', 'GET', 8000).then((r) => { data = r; failed = false; }, () => { failed = true; return false; });
+    const pending = new Set();
+    let revision = 0, seenVersion = todoVersion;
+    const load = async (force = false) => {
+      const current = ++revision;
+      try {
+        const result = await api(force ? path + '&refresh=true' : path, 'GET', todo ? 20000 : 8000);
+        if (current === revision) { data = result; failed = false; }
+      } catch {
+        if (current === revision) failed = true;
+        return false;
+      }
+    };
+    const complete = async (task) => {
+      if (pending.has(task)) return;
+      pending.add(task);
+      try {
+        await api('/todo/complete' + mine + '&task=' + encodeURIComponent(task), 'POST', 20000);
+      } catch {
+        toast(t('sess.failed'), 'err');
+      } finally {
+        pending.delete(task);
+        // Refresh even after a lost reply. Never repeat a write automatically.
+        todoVersion++;
+        if (visible()) readTasks();
+      }
+    };
     const open = async (card) => {
       if (busy) return;
       busy = true;
+      if (issues) {
+        // only the key and the list it is on go back: the agent makes the address itself, for an issue of its own list
+        const list = data?.list || '';
+        try { await api(`/${o.source}/open` + mine + '&key=' + encodeURIComponent(card.id) + '&list=' + encodeURIComponent(list), 'POST', 8000); toast(t('w.trello.opening'), 'ok'); }
+        catch (e) {
+          toast(t(e.status ? 'w.jira.openFailed' : 'panel.pcNoAnswer'), 'err');
+          if (e.status) { await load(); render(); } // the list may be another site's or account's by now
+        }
+        finally { busy = false; }
+        return;
+      }
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), 8000);
       try {
@@ -87,35 +159,90 @@ W.trello = {
       finally { clearTimeout(timer); busy = false; }
     };
     const render = () => {
-      // the minute in the key, so "today" becomes "overdue" without a new answer
-      const key = JSON.stringify([data, failed, Math.floor(Date.now() / 60_000)]);
+      // the minute in the key, so "today" becomes "overdue" without a new answer, and the time zone, known only after the first state
+      const key = JSON.stringify([data, failed, Math.floor(Date.now() / 60_000), wallShift()]);
       if (key === lastKey) return;
       lastKey = key;
       const sub = title.querySelector('.w-sub');
       const empty = (text) => { sub.textContent = ''; box.classList.remove('tb-alert'); body.replaceChildren(h('div', 'empty', text)); };
       // a failed refresh never leaves the last cards up as if they were current
       if (failed || !data) { empty(t(failed ? 'w.unavailable' : 'w.loading')); return; }
-      if (!data.enabled) { empty(t('w.trello.turnOn')); return; }
-      const s = data.snapshot || {};
+      if (!data.enabled) { empty(todo ? t('s.idx.nav') + ' → Microsoft To Do → ' + t('todo.connect') : t(issues ? `w.${o.source}.turnOn` : 'w.trello.turnOn')); return; }
+      let s = data.snapshot || {};
+      // the agent names what is wrong, the panel says it in its own language
+      if (issues) s = { ...s, cards: (s.issues || []).map(issueCard), error: s.errorKind ? t(`w.${o.source}.` + (['setup', 'refused'].includes(s.errorKind) ? s.errorKind : 'failed')) : null };
       if (!s.connected && !(s.cards || []).length) { empty(s.error || t('w.loading')); return; }
-      const shown = shownCards(s.cards, o, listed);
+      // a To Do, Jira or Linear due date has no time: dueGroup compares its day with the one the panel shows
+      const shown = todo || issues ? s.cards.map(c => ({ ...c, due: c.date ? new Date(c.date + 'T12:00').getTime() : null }))
+        : shownCards(s.cards, o, listed);
       const overdue = shown.filter((c) => dueGroup(c) === 'overdue').length;
       sub.textContent = overdue ? t('w.trello.overdue', { n: overdue }) : shown.length ? String(shown.length) : '';
       box.classList.toggle('tb-alert', overdue > 0);
       box.title = s.connected ? '' : s.error || '';
-      if (!shown.length) { empty(t('w.trello.none')); return; }
+      if (!shown.length) { empty(t(todo || issues ? 'todo.empty' : 'w.trello.none')); return; }
       // this widget's own option: the agent checks it again for the widget that asks
-      const canOpen = o.open === true && !!data.canOpen;
+      const canOpen = !todo && (issues || o.open === true) && !!data.canOpen;
       // the list is drawn again each minute (today becomes overdue): keep where it was scrolled to and the focused card
-      const before = body.querySelector('.tb-list');
+      // (only on the same list: another account's can have an issue with the same key)
+      const last = body.querySelector('.tb-list'), from = data.list || '';
+      const before = last?.dataset.list === from ? last : null;
       const top = before?.scrollTop || 0;
       const focused = before?.contains(document.activeElement) ? document.activeElement.dataset.card : null;
-      const list = h('div', 'tb-list', ...shown.map((c) => row(c, canOpen, open)));
+      const tasks = (el) => [...el.querySelectorAll('.tb-check')];
+      const ticked = before ? tasks(before).indexOf(document.activeElement) : -1;
+      const list = h('div', 'tb-list', ...shown.map((c) => row(c, canOpen, open, todo ? complete : null, pending)));
+      list.dataset.list = from;
       body.replaceChildren(list);
       list.scrollTop = top;
+      if (ticked >= 0) { // the same task's checkbox, or the one that took its place
+        const now = tasks(list), task = tasks(last)[ticked].dataset.task;
+        (now.find((c) => c.dataset.task === task) || now[Math.min(ticked, now.length - 1)])?.focus({ preventScroll: true });
+      }
       if (focused) [...list.children].find((r) => r.dataset.card === focused)?.focus({ preventScroll: true }); // not scrolled back to it
     };
-    const tick = every(60_000, async () => { const ok = await load(); render(); return ok; }, 15_000);
-    return { update: () => { tick(); render(); } };
+    if (!todo) {
+      const tick = every(60_000, async () => { const ok = await load(); render(); return ok; }, 15_000);
+      return { update: () => { tick(); render(); } };
+    }
+
+    const button = h('button', 'sl-refresh tb-refresh', h('span', null, '↻'));
+    button.type = 'button';
+    button.title = t('w.slack.refresh');
+    button.setAttribute('aria-label', button.title);
+    title.classList.add('tb-title');
+    title.append(button);
+    let nextRead = 0, stopped = false;
+    const visible = () => !stopped && !document.hidden && pulseShown(box);
+    const readTasks = async (force = false) => {
+      seenVersion = todoVersion;
+      nextRead = Infinity;
+      button.disabled = true;
+      button.classList.add('busy');
+      const work = load(force);
+      const current = revision;
+      await work;
+      if (stopped || current !== revision) return;
+      button.disabled = false;
+      button.classList.remove('busy');
+      // A shared cache may already be nearly a minute old. Schedule from its remaining lifetime.
+      nextRead = Date.now() + (failed ? 15_000 : Math.min(60_000, data?.refreshInMs || 60_000));
+      lastKey = '';
+      render();
+    };
+    const refresh = () => { if (visible() && !button.disabled) readTasks(true); };
+    button.onclick = refresh;
+    window.addEventListener('phonebox-refresh', refresh);
+    return {
+      update: () => {
+        if (!visible()) return;
+        if (todoVersion !== seenVersion || Date.now() >= nextRead) readTasks();
+        render();
+      },
+      destroy: () => {
+        stopped = true;
+        revision++;
+        window.removeEventListener('phonebox-refresh', refresh);
+      }
+    };
   },
 };

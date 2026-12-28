@@ -10,13 +10,14 @@ public sealed record AppEntry(string Id, string Name, string Path);
 /// <summary>
 /// The applications installed on the computer, for the All apps widget: the list, their icons and opening one.
 /// The phone only ever sends an app's id; the agent looks it up in its own scan, so a request cannot name a path or a
-/// command. Opening apps is allowed only while an All apps widget is on one of the pages. macOS (app bundles) and Linux
-/// (the menu's launchers, see AppCatalog.Linux.cs).
+/// command. Opening apps is allowed only while an All apps widget is on one of the pages. Windows (AppsFolder), macOS
+/// (app bundles) and Linux (the menu's launchers, see AppCatalog.Linux.cs).
 /// </summary>
 public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> log)
 {
     public const string WidgetType = "apps";
-    private const long RescanMs = 5 * 60_000;
+    /// <summary>How old the list may get before it is read again. A test changes it.</summary>
+    internal long RescanMs { get; set; } = 5 * 60_000;
 
     private readonly Lock _lock = new();
     private IReadOnlyList<AppEntry> _apps = [];
@@ -45,7 +46,7 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
         ? ["/Applications", "/System/Applications", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Applications")]
         : [];
 
-    public static bool Supported => OperatingSystem.IsMacOS() || OperatingSystem.IsLinux();
+    public static bool Supported => OperatingSystem.IsMacOS() || OperatingSystem.IsLinux() || OperatingSystem.IsWindows();
 
     /// <summary>Convert all icons in the background after a scan (off in tests, which scan fake bundles).</summary>
     internal bool WarmIcons { get; init; } = true;
@@ -78,12 +79,35 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
     {
         var found = new Dictionary<string, AppEntry>(StringComparer.Ordinal);
         var icons = new Dictionary<string, string?>(StringComparer.Ordinal);
+        var windowsDiscoveryFailed = false;
         if (OperatingSystem.IsLinux() || LinuxDirs is not null)
             foreach (var l in ReadLaunchers(LinuxDirs ?? LinuxRoots(), Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP"), Language()))
             {
                 var entry = new AppEntry(IdOf(l.Path), l.Name, l.Path);
                 if (found.TryAdd(entry.Id, entry)) icons[entry.Id] = l.Icon;
             }
+        if (OperatingSystem.IsWindows())
+        {
+            try
+            {
+                foreach (var app in ReadWindowsApps(WindowsShell))
+                {
+                    if (string.IsNullOrWhiteSpace(app.AppUserModelId)) continue;
+                    var entry = new AppEntry(IdOf("windows:" + app.AppUserModelId), app.Name, app.AppUserModelId);
+                    found.TryAdd(entry.Id, entry);
+                }
+            }
+            catch (TimeoutException)
+            {
+                windowsDiscoveryFailed = true;
+                LogDiscoveryFailure("shell_timeout");
+            }
+            catch
+            {
+                windowsDiscoveryFailed = true;
+                LogDiscoveryFailure("shell_discovery");
+            }
+        }
         foreach (var root in Roots)
             foreach (var app in Bundles(root))
             {
@@ -93,6 +117,11 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
         var list = found.Values.OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ToList();
         lock (_lock)
         {
+            if (WindowsCatalogAfterDiscovery(_apps, list, windowsDiscoveryFailed) is { } kept && !ReferenceEquals(kept, list))
+            {
+                _scannedAt = Environment.TickCount64; // tried again after the usual wait, not with every request
+                return;
+            }
             _apps = list;
             _byId = found;
             _linuxIcons = icons;
@@ -100,6 +129,27 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
         }
         if (Supported && WarmIcons && Interlocked.CompareExchange(ref _warming, 1, 0) == 0)
             _ = Task.Run(async () => { try { await WarmIconsAsync(list); } finally { Volatile.Write(ref _warming, 0); } });
+    }
+
+    internal static IReadOnlyList<AppEntry> WindowsCatalogAfterDiscovery(
+        IReadOnlyList<AppEntry> existing,
+        IReadOnlyList<AppEntry> discovered,
+        bool failed)
+    {
+        if (failed && discovered.Count == 0 && existing.Count > 0)
+            return existing;
+        return discovered;
+    }
+
+    private readonly HashSet<string> _loggedDiscoveryFailures = [];
+
+    private void LogDiscoveryFailure(string kind)
+    {
+        lock (_loggedDiscoveryFailures)
+        {
+            if (!_loggedDiscoveryFailures.Add(kind)) return;
+        }
+        log.LogWarning("Application discovery failed: {FailureKind}", kind);
     }
 
     private int _warming;
@@ -139,9 +189,16 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
     /// <summary>Opens (or brings forward) an app from the last scan; returns an error message, or null when it worked.</summary>
     public string? Open(string id, CancellationToken ct = default)
     {
-        if (!Supported) return "Opening apps is supported on macOS and Linux only";
+        if (!Supported) return "Opening apps is supported on macOS, Linux, and Windows only";
         if (!OpenAllowed()) return "Add an All apps widget to a page to open apps from the phone";
         if (Find(id) is not { } app) return "Unknown app";
+        if (OperatingSystem.IsWindows())
+        {
+            if (string.IsNullOrWhiteSpace(app.Path)) return "Unknown app";
+            var started = LaunchWindowsApp(app.Path, ct);
+            log.LogInformation("app {Name} opened from the phone: {Result}", app.Name, started ? "ok" : "failed");
+            return started ? null : $"Could not open {app.Name}";
+        }
         if (OperatingSystem.IsLinux())
         {
             if (!File.Exists(app.Path)) return $"{app.Name} is no longer installed";
@@ -182,7 +239,10 @@ public sealed partial class AppCatalog(ConfigStore config, ILogger<AppCatalog> l
             {
                 Dictionary<string, string?> linuxIcons;
                 lock (_lock) linuxIcons = _linuxIcons;
-                var png = linuxIcons.TryGetValue(id, out var icon) && Converter == MakeIcon ? LinuxIcon(icon) : Converter(app);
+                var defaultConverter = Converter.Method.DeclaringType == typeof(AppCatalog) && Converter.Method.Name == nameof(MakeIcon);
+                var png = OperatingSystem.IsWindows()
+                    ? defaultConverter ? WindowsIcon(app) : Converter(app)
+                    : linuxIcons.TryGetValue(id, out var icon) && defaultConverter ? LinuxIcon(icon) : Converter(app);
                 _icons[id] = new IconEntry(png, Environment.TickCount64);
                 return png;
             }
