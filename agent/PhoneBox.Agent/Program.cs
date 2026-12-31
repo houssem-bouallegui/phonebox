@@ -154,6 +154,7 @@ builder.Services.AddSingleton<KodiMonitor>();
 Supervise<KodiMonitor>(builder.Services);
 AddMonitor<SonosMonitor>(builder.Services);
 builder.Services.AddSingleton<FreeboxMonitor>();
+builder.Services.AddSingleton<XiaomiMonitor>();
 builder.Services.AddSingleton<ControlDeck>();
 // not supervised: when its loop ends it closes its native sound part, so the same deck cannot run a second time. The loop
 // catches what a round throws
@@ -1346,7 +1347,7 @@ app.ForPhone("the GitHub stars widget").MapGet("/api/github-stars", (GitHubStars
     Results.Json(new { repos = stars.Snapshot(cfg.Get()), at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }));
 // Hermes status widget: the local gateway's state, running agents and last API request (read-only). The key is read here
 // from Hermes's .env and never leaves this computer.
-app.MapGet("/api/hermes-status", async (CancellationToken ct) =>
+app.ForPhone("the Gateway status widget").MapGet("/api/hermes-status", async (CancellationToken ct) =>
 {
     var key = GatewayStatus.ReadApiKey(GatewayStatus.EnvPath);
     var s = key is null
@@ -1361,7 +1362,7 @@ app.MapGet("/api/hermes-status", async (CancellationToken ct) =>
 });
 // The Hermes sessions widget: the newest five sessions (model, source, start time) and the newest session's model. Metadata
 // only; the key stays on the PC.
-app.MapGet("/api/hermes-sessions", async (CancellationToken ct) =>
+app.ForPhone("the Gateway sessions widget").MapGet("/api/hermes-sessions", async (CancellationToken ct) =>
 {
     var key = GatewayStatus.ReadApiKey(GatewayStatus.EnvPath);
     var s = key is null
@@ -1376,7 +1377,7 @@ app.MapGet("/api/hermes-sessions", async (CancellationToken ct) =>
     });
 });
 // Scheduled Hermes jobs: status only (name, state, schedule, next and last run); the prompt, script and URLs never leave the PC.
-app.MapGet("/api/hermes-jobs", async (CancellationToken ct) =>
+app.ForPhone("the Gateway jobs widget").MapGet("/api/hermes-jobs", async (CancellationToken ct) =>
 {
     var key = GatewayStatus.ReadApiKey(GatewayStatus.EnvPath);
     var s = key is null
@@ -1513,14 +1514,30 @@ app.MapPost("/api/jellyfin/test", async (JellyfinConfig body, JellyfinMonitor je
 // Internet box widget: one view of the box (its FreeboxMonitor.Views) from the provider's reader, read only while an
 // enabled page shows it; never the token, a Wi-Fi key, a MAC address or a serial number, and the public addresses and
 // the names of nearby networks only with the widget's options. Connecting the box, its state and forgetting it are for Settings and stay local.
-app.ForPhone("the Internet box widget").MapGet("/api/isp", async (string? provider, string? show, string? history, string? period, FreeboxMonitor freebox, HttpResponse res, CancellationToken ct) =>
+app.ForPhone("the Internet box widget").MapGet("/api/isp", async (string? provider, string? show, string? history, string? period, FreeboxMonitor freebox, XiaomiMonitor xiaomi, HttpResponse res, CancellationToken ct) =>
 {
     res.Headers.CacheControl = "no-store";
-    return provider is null or FreeboxMonitor.Provider ? Results.Json(await freebox.Snapshot(show, history, period, ct)) : Results.NotFound();
+    return provider is null or FreeboxMonitor.Provider ? Results.Json(await freebox.Snapshot(show, history, period, ct))
+        : provider == XiaomiMonitor.Provider ? Results.Json(await xiaomi.Snapshot(show, ct)) : Results.NotFound();
 });
 app.MapGet("/api/isp/freebox/pair", async (FreeboxMonitor freebox, CancellationToken ct) => Results.Json(await freebox.Pairing(ct)));
 app.MapPost("/api/isp/freebox/pair", async (FreeboxMonitor freebox, CancellationToken ct) => Results.Json(await freebox.Pair(ct)));
 app.MapDelete("/api/isp/freebox/pair", async (FreeboxMonitor freebox) => { await freebox.Disconnect(); return Results.Ok(); });
+// Xiaomi router: the admin password goes into a private file here, only whether one is saved comes back, and none of this reaches the phone
+app.MapGet("/api/isp/xiaomi/password", (XiaomiMonitor xiaomi) => Results.Json(new { saved = xiaomi.HasPassword }));
+app.MapPut("/api/isp/xiaomi/password", (XiaomiPassword body, XiaomiMonitor xiaomi) =>
+{
+    if (body.Password is not { Length: > 0 and <= XiaomiMonitor.MaxPassword } password) return Results.BadRequest();
+    try { xiaomi.SavePassword(password); }
+    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Results.Json(new { saved = xiaomi.HasPassword, errorKind = "storage" }); }
+    return Results.Json(new { saved = true });
+});
+app.MapDelete("/api/isp/xiaomi/password", async (XiaomiMonitor xiaomi) =>
+{
+    try { await xiaomi.Disconnect(); }
+    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Results.Json(new { saved = xiaomi.HasPassword, errorKind = "storage" }, statusCode: 503); }
+    return Results.Ok();
+});
 // Computer time: the totals and top apps one widget shows. The whole list of recorded apps and Clear are for Settings and stay local.
 app.ForPhone("the Computer time widget").MapGet("/api/computer-time", (string? widget, HttpRequest req, ComputerTime time) =>
 {
