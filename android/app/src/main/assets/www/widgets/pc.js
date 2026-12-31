@@ -1,4 +1,4 @@
-import { $, API, BROWSER, D, setText, degText, pcDeg, cpuModel, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, providerLogo, agentClock, ago, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, loadPanelPicture, ringSvg, noteFrameTouch, frameSwipe, online, wakeComputer, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText, clockNow, wallNow, wallTime } from '../main.js';
+import { $, API, BROWSER, D, setText, degText, pcDeg, cpuModel, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, providerLogo, agentClock, ago, api, openOnPc, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, loadPanelPicture, ringSvg, noteFrameTouch, frameSwipe, online, wakeComputer, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText, clockNow, wallNow, wallTime } from '../main.js';
 import { W } from '../registry.js';
 import { batteryStep, batteryTime } from './battery-pace.js';
 import { bindCpuDetails } from './basic.js';
@@ -35,7 +35,24 @@ const HTML_OBS_ACTS = 4;
 export const VALUE_GAP = 300;
 export const HTML_PRELUDE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><style>:root{color-scheme:dark}html,body{margin:0;height:100%;background:transparent;color:#eef2f6;font-family:Roboto,"Segoe UI",system-ui,sans-serif;overflow:hidden}</style>
-<script>(function(){var subs={},data={},pushBase=null,vals=Object.create(null),last=0,post=function(m){m.frame='__PB_FRAME__';parent.postMessage(m,'*')};window.phonebox={data:data,
+<script>(function(){var subs={},data={},pushBase=null,vals=Object.create(null),last=0,post=function(m,ports){m.frame='__PB_FRAME__';parent.postMessage(m,'*',ports||[])};
+var assets=Object.create(null);
+function asset(name){
+  if(typeof name!=='string')return Promise.resolve(null);
+  if(!assets[name])assets[name]=new Promise(function(resolve){
+    var ch=new MessageChannel();
+    ch.port1.onmessage=function(e){ch.port1.close();if(!e.data)delete assets[name];resolve(e.data?URL.createObjectURL(e.data):null)};
+    post({phonebox:'asset',name:name},[ch.port2]);
+  });
+  return assets[name];
+}
+document.addEventListener('DOMContentLoaded',function(){
+  document.querySelectorAll('img[data-pb-asset]').forEach(function(img){
+    var name=img.getAttribute('data-pb-asset');
+    asset(name).then(function(url){if(url&&img.getAttribute('data-pb-asset')===name)img.src=url});
+  });
+});
+window.phonebox={data:data,asset:asset,
 on:function(k,f){(subs[k]=subs[k]||[]).push(f);if(data[k]!==undefined)try{f(data[k])}catch(e){console.error(e)}},
 run:function(id,v){id=String(id);if(v===undefined||v===null)return post({phonebox:'run',id:id});v=Number(v);if(!isFinite(v))return;
 var now=performance.now(),q=vals[id]||(vals[id]={at:-1e9});q.v=v;q.asked=last=Math.max(performance.timeOrigin+now,last+0.001);if(q.timer)return;var wait=q.at+${VALUE_GAP}-now;
@@ -163,9 +180,66 @@ function pumpValue(id, st) {
     });
 }
 
+// The native proxies may bypass the HTTP cache. Keep a bounded, best-effort cache in the
+// panel, never in the sandbox. A frame can only ask for a name in its own saved manifest.
+let assetDb;
+function openAssetCache() {
+  if (!assetDb) assetDb = new Promise((resolve) => {
+    const db = indexedDB.open('phonebox-html-images', 1);
+    db.onupgradeneeded = () => db.result.createObjectStore('images');
+    db.onsuccess = () => resolve(db.result);
+    db.onblocked = db.onerror = () => resolve(null);
+  }).catch(() => null);
+  return assetDb;
+}
+
+async function cachedImage(path, image) {
+  const db = await openAssetCache();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    const tx = db.transaction('images', image ? 'readwrite' : 'readonly');
+    const store = tx.objectStore('images');
+    const read = store.get(path);
+    tx.onabort = () => resolve(null);
+    tx.oncomplete = () => resolve(read.result);
+    if (image) read.onsuccess = () => {
+      if (read.result) return;
+      const size = store.get('bytes');
+      size.onsuccess = () => {
+        let total = size.result || 0;
+        if (total + image.size > 32 * 1024 * 1024) { store.clear(); total = 0; }
+        store.put(image, path);
+        store.put(total + image.size, 'bytes');
+      };
+    };
+  }).catch(() => null);
+}
+
+async function htmlImage(path, signal) {
+  const cached = await cachedImage(path);
+  if (cached) return cached;
+  if (signal.aborted) return null;
+  const request = new AbortController();
+  const abort = () => request.abort();
+  signal.addEventListener('abort', abort);
+  const timer = setTimeout(abort, 15000);
+  let image;
+  try {
+    const res = await fetch(path, { headers: PANEL_HEADERS, signal: request.signal });
+    if (!res.ok) return null;
+    image = await res.blob();
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', abort);
+  }
+  if (!['image/png', 'image/webp'].includes(image.type) || !image.size || image.size > 512 * 1024) return null;
+  await cachedImage(path, image);
+  return image;
+}
+
 W.html = {
   needs: HTML_KINDS,
-  create(box, { o, page, attention }) {
+  create(box, { o, page, w, attention }) {
     if (o.transparent) box.classList.add('bare-html');
     const url = httpUrl(o.url);
     if (url) {
@@ -273,11 +347,21 @@ W.html = {
       sendSpectrum();
       sendObs();
     });
+    const images = new AbortController();
     let gone = false;
     const onMsg = (e) => {
       if (!e.data || (e.source !== frame.contentWindow && e.data.frame !== token)) return;
       const m = e.data;
       if (gone && !(m.phonebox === 'run' && 'value' in m)) return;
+      if (m.phonebox === 'asset' && e.source === frame.contentWindow && m.frame === token && e.ports[0]) {
+        const port = e.ports[0];
+        const id = typeof m.name === 'string' && o.assets && Object.prototype.hasOwnProperty.call(o.assets, m.name) && o.assets[m.name];
+        const reply = image => { port.postMessage(image); port.close(); };
+        if (typeof id !== 'string' || !/^[a-f0-9]{64}$/.test(id)) return reply(null);
+        const path = API + '/widget/' + encodeURIComponent(page.id) + '/' + encodeURIComponent(w.id) + '/asset/' + id;
+        htmlImage(path, images.signal).then(reply, () => reply(null));
+        return;
+      }
       // The WindowProxy survives a reload. Seed the new listener before images finish loading.
       // A ready message may itself arrive after load, so don't roll back the load flag.
       if (m.phonebox === 'ready' && e.source === frame.contentWindow && m.frame === token && loaded) {
@@ -311,7 +395,7 @@ W.html = {
         else if (HTML_KINDS.includes(kind)) { if (kind === 'state') sendOnline(); send(kind); }
       },
       // a moment more for the value a removed frame sends as it unloads
-      destroy() { gone = true; clearTimeout(wakeTimer); unwatchSpectrum?.(); setTimeout(() => window.removeEventListener('message', onMsg), 1000); },
+      destroy() { gone = true; images.abort(); clearTimeout(wakeTimer); unwatchSpectrum?.(); setTimeout(() => window.removeEventListener('message', onMsg), 1000); },
     };
   },
 };
@@ -2690,6 +2774,10 @@ W.apps = {
 // A calendar's events in the time of day to show (wallTime), as `now` is there; an all-day event is a date already.
 const wallEvents = (cal) => (cal?.events || []).map((e) => (e.allDay ? e : { ...e, start: wallTime(e.start).getTime(), end: wallTime(e.end).getTime() }));
 
+// Tapping a calendar row (Agenda) or the title (Next up) opens that event's own page on the computer, by its
+// opaque id; the agent refuses an id that is no longer in its list, so a stale tap cannot open a different event.
+function openEvent(id) { openOnPc('/calendar/open?id=' + encodeURIComponent(id)).catch((e) => toast(e && e.message ? e.message : t('panel.pcNoAnswer'), 'err')); }
+
 // Upcoming events from the calendars set up in the agent (ICS feeds). Small: the current / next event; larger: a
 // list grouped by day, with the event that is happening now highlighted.
 W.agenda = {
@@ -2697,7 +2785,7 @@ W.agenda = {
   create(box, ctx) {
     const { o } = ctx;
     const hideWhenEmpty = emptyHider(ctx);
-    const days = Math.max(1, Math.min(14, +o.days || 7));
+    const days = Math.max(1, Math.min(31, +o.days || 7));
     const showCountdown = o.showCountdown !== false;
     const showEndTime = o.showEndTime !== false;
     const only = String(o.calendars || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
@@ -2760,6 +2848,12 @@ W.agenda = {
           h('span', 'ag-when', isNow && showEndTime ? tpv('until {time}', { time: hm(e.end) })
             : showCountdown && e === next ? inMin(e.start) : ''));
         row.style.setProperty('--c', e.color);
+        // tapping a row opens the event's own page on the computer, by its opaque id, and only when this
+        // widget's option and the event's own canOpen both allow it
+        if (o.open === true && e.canOpen === true) {
+          row.classList.add('link');
+          row.onclick = () => { haptic(); openEvent(e.id); };
+        }
         if (isNow) row.style.setProperty('--p', Math.min(1, (now - e.start) / Math.max(1, e.end - e.start)));
         rows.push(row);
       }
@@ -3277,6 +3371,15 @@ W.nextup = {
         key = k;
         box.classList.toggle('now', !!cur);
         track.hidden = !cur;
+        const openable = !!ev && o.open === true && ev.canOpen === true;
+        if (openable) {
+          title.classList.add('link');
+          title.onclick = () => { haptic(); openEvent(ev.id); };
+        } else {
+          // no event, or no opening here: the previous event's handler must not linger on the title
+          title.onclick = null;
+          title.classList.remove('link');
+        }
         if (!ev) {
           when.textContent = ''; meta.textContent = '';
           title.textContent = !cal ? t('w.loading') : cal.updated || evs.length ? t('w.noEvents') : tp('Add a calendar in Settings › General');

@@ -9,11 +9,14 @@ const AGENT = path.resolve(__dirname, '..', '..', 'agent', 'PhoneBox.Agent');
 const TEMPLATES = JSON.parse(fs.readFileSync(path.join(AGENT, 'templates.json'), 'utf8'));
 const template = (id) => TEMPLATES.find((x) => x.id === id);
 
-// The pages of a config.default*.json: the "pages" block is plain JSON in a file that has comments elsewhere (and
+// The pages of config.default.json: the "pages" block is plain JSON in a file that has comments elsewhere (and
 // "https://" inside strings), so only that block is cut out and parsed.
 function shippedFrom(file) {
   const text = fs.readFileSync(path.join(AGENT, file), 'utf8');
-  const block = /"pages"\s*:\s*(\[[\s\S]*?\n\s*\])/.exec(text)[1].split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
+  const pages = /"pages"\s*:\s*(\[[\s\S]*?\n\s*\])/.exec(text)[1];
+  // the guide has one list for all systems, so no page may be for some of them only
+  if (pages.includes('//@')) throw new Error(`${file}: a page is marked for some systems only`);
+  const block = pages.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
   return JSON.parse(block).map((p) => [p.template, p.enabled !== false]);
 }
 const SHIPPED = shippedFrom('config.default.json');
@@ -254,6 +257,17 @@ test('a look adds the pages it lacks once, deletes and copies none, and only tur
   await expect(page.locator('#guideLook-standard')).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('while the guide is saving, the look buttons are disabled and a click changes nothing (#1699 follow-up)', async ({ page }) => {
+  await open(page);
+  const before = await shape(page);
+  await page.evaluate(() => { guideBusy = true; renderGuide(true); });
+  await expect(page.locator('#guideLook-deck')).toBeDisabled();
+  await page.evaluate(() => document.getElementById('guideLook-deck').click());
+  expect(await shape(page)).toEqual(before);
+  await page.evaluate(() => { guideBusy = false; renderGuide(true); });
+  await expect(page.locator('#guideLook-deck')).toBeEnabled();
+});
+
 test('after a Save the look is still the last change, and any other edit ends the offer', async ({ page }) => {
   await open(page);
   await page.locator('#guideLook-work').click();
@@ -332,6 +346,54 @@ test('a failed save in the Wi-Fi step restarts nothing and says so', async ({ pa
   expect(await calls(page)).toEqual(['PUT /api/settings lan=true pages=9']);
 });
 
+test('the pairing button in General does the same: it asks, saves, restarts and opens the codes, without the guide', async ({ page }) => {
+  await open(page, { config: { lan: { enabled: false } }, lan: { active: false } });
+  await page.evaluate(() => { location.hash = '#general'; });
+  await page.evaluate(() => { const real = window.fetch; window.fetch = (input, init) => (String(input).endsWith('/api/pair/start') ? Promise.resolve(new Response(JSON.stringify({ enabled: false, configured: false }), { headers: { 'Content-Type': 'application/json' } })) : real(input, init)); });
+  await page.locator('#lanPair').click();
+  await expect(page.locator('#modal')).toContainText('switches on Wi-Fi, saves your settings and restarts the agent');
+  await page.locator('#modalClose').click();
+  await expect(page.locator('#modal')).toBeHidden();
+  expect(await calls(page)).toEqual([]);
+  expect(await page.evaluate(() => !!cfg.lan?.enabled)).toBe(false);
+  await page.locator('#lanPair').click();
+  await page.locator('#wifiAskYes').click();
+  await expect.poll(() => calls(page).catch(() => null)).toEqual(['PUT /api/settings lan=true pages=9', 'POST /api/restart']);
+  await expect(page.locator('#modal .pair-qrs')).toBeVisible({ timeout: 15000 });
+  expect(new URL(page.url()).hash).toBe('#general');
+  await expect(page.locator('#general')).toHaveClass(/on/);
+  expect(await page.evaluate(() => guideLatched)).toBe(false);
+});
+
+test('the pairing button in General says so when the settings could not be saved, and restarts nothing', async ({ page }) => {
+  await open(page, { config: { lan: { enabled: false } }, lan: { active: false }, putStatus: 409 });
+  await page.evaluate(() => { location.hash = '#general'; });
+  await page.evaluate(() => askTurnOnWifi());
+  await page.locator('#wifiAskYes').click();
+  await expect(page.locator('#toast, .toast').filter({ hasText: 'Wi-Fi pairing was not turned on.' })).toBeVisible();
+  expect(await calls(page)).toEqual(['PUT /api/settings lan=true pages=9']);
+});
+
+test('Wi-Fi that is on but cannot listen, and needs no restart, is an error and not the same question again', async ({ page }) => {
+  await open(page, { config: { lan: { enabled: true } }, lan: { active: false } });
+  await page.evaluate(() => { location.hash = '#general'; });
+  await page.evaluate(() => askTurnOnWifi());
+  await page.evaluate(() => { const real = window.fetch; window.fetch = (input, init) => (String(input) === '/api/lan' ? Promise.resolve(new Response(JSON.stringify({ configured: true, active: false, restartNeeded: false, localPortRestart: false }), { headers: { 'Content-Type': 'application/json' } })) : real(input, init)); });
+  await page.locator('#wifiAskYes').click();
+  await expect(page.locator('#toast, .toast').filter({ hasText: 'Wi-Fi pairing was not turned on.' })).toBeVisible();
+  await expect(page.locator('#modal')).toBeHidden();
+  expect((await calls(page)).filter((c) => c.includes('restart'))).toEqual([]);
+});
+
+test('after a restart from General, Wi-Fi that stays off is said in General, not in the hidden guide', async ({ page }) => {
+  await open(page);
+  await decided(page);
+  await page.evaluate(() => { location.hash = '#general'; });
+  await page.evaluate(() => { guideResumePending = guideResumeGeneral = true; guideResumeSince = Date.now() - 31000; lanInfo = { active: false }; guideAfterInfo(); });
+  expect((await state(page)).latched).toBe(true); // a new user: the guide would take the message
+  await expect(page.locator('#toast, .toast').filter({ hasText: 'Wi-Fi pairing was not turned on.' })).toBeVisible();
+});
+
 test('#resume=pair is read at the start, cleared, and the pairing codes open', async ({ page }) => {
   await page.goto('/panel/style.css');
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
@@ -392,11 +454,10 @@ test('the city search sets the weather city from the guide', async ({ page }) =>
   await expect(page.locator('#save')).toBeEnabled();
 });
 
-test('the pages the guide calls shipped are the ones the three default configs ship', async ({ page }) => {
+test('the pages the guide calls shipped are the ones the default config ships', async ({ page }) => {
   await page.goto('/settings/');
   const inPage = await page.evaluate(() => SHIPPED_PAGES);
   expect(inPage).toEqual(SHIPPED);
-  for (const file of ['config.default.linux.json', 'config.default.macos.json']) expect(shippedFrom(file), file).toEqual(SHIPPED);
   // and the agent expands each from a template that exists
   for (const [id] of SHIPPED) expect(template(id), id).toBeTruthy();
 });

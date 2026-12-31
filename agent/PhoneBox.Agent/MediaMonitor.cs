@@ -24,9 +24,9 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log, ConfigStore? config 
         (s.SourceAppUserModelId, MediaAppName.Friendly(s.SourceAppUserModelId));
 
     /// <summary>Whether an app (its media session's id) counts for Now playing.</summary>
-    internal bool Counts(string id) => MediaApps.Counts(Apps, id, MediaAppName.Friendly(id));
+    internal bool Counts(string id) => MediaApps.Counts(Apps, [id, MediaAppName.Friendly(id), MediaAppName.Plain(id)]);
 
-    /// <summary>The apps with a media session now, for Settings to offer (GET /api/media/apps, local only).</summary>
+    /// <summary>The apps with a media session now, for Settings to offer (GET /api/media-apps, local only).</summary>
     public IReadOnlyList<(string Key, string Name)> Players()
     {
         try { return _mgr?.GetSessions().Select(Of).DistinctBy(p => p.Key).ToList() ?? []; }
@@ -63,6 +63,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log, ConfigStore? config 
         finally
         {
             if (_mgr is not null) _mgr.CurrentSessionChanged -= SessionChanged;
+            _mgr = null; // a run after this one asks again and listens again (Supervised)
             Observe(null);
             _art.Clear();
         }
@@ -113,7 +114,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log, ConfigStore? config 
     private List<GlobalSystemMediaTransportControlsSession> Counted()
     {
         var apps = Apps;
-        return _mgr?.GetSessions().Where(x => MediaApps.Counts(apps, x.SourceAppUserModelId, MediaAppName.Friendly(x.SourceAppUserModelId))).ToList() ?? [];
+        return _mgr?.GetSessions().Where(x => MediaApps.Counts(apps, [x.SourceAppUserModelId, MediaAppName.Friendly(x.SourceAppUserModelId), MediaAppName.Plain(x.SourceAppUserModelId)])).ToList() ?? [];
     }
 
     /// <summary>Shows the next (step 1) or previous (step -1) player that has a media session, in Windows' order.</summary>
@@ -168,8 +169,9 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log, ConfigStore? config 
             ? (DateTimeOffset.Now - tl.LastUpdatedTime).TotalMilliseconds
             : 0;
         var durMs = (long)Math.Max(0, (tl.EndTime - tl.StartTime).TotalMilliseconds);
-        var posMs = MediaTimeline.AdvancePositionMs((long)tl.Position.TotalMilliseconds, elapsedMs, playing, rate, durMs);
-        var timeline = StreamTimelines.Shared.Read(s.SourceAppUserModelId, props.Title, props.Artist, posMs, durMs, playing);
+        var rawMs = (long)tl.Position.TotalMilliseconds;
+        var posMs = MediaTimeline.AdvancePositionMs(rawMs, elapsedMs, playing, rate, durMs);
+        var timeline = StreamTimelines.Shared.Read(s.SourceAppUserModelId, props.Title, props.Artist, posMs, durMs, playing, rawMs: rawMs);
 
         var key = $"{s.SourceAppUserModelId}|{props.Title}|{props.Artist}";
         // Refresh after metadata events and while a new track's thumbnail is still settling.

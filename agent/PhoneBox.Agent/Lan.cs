@@ -195,13 +195,19 @@ public static class Lan
     /// <summary>Endpoints the phone may use over Wi-Fi. Settings, tests and pairing stay local-only.</summary>
     public static bool AllowedOverLan(PathString path) =>
         path == "/api/controls/spotify/state" || path.StartsWithSegments("/api/controls/spotify/action")
-        // Spotify library widget (#1283)
+        // Spotify library reads and optional web search; Program.cs checks that the search option is enabled.
         || path == "/api/controls/spotify/library"
+        || path == "/api/controls/spotify/open/search"
         || path == "/api/controls/plex/state" || path.StartsWithSegments("/api/controls/plex/action")
         || path == "/api/controls/state" || path == "/api/controls/levels" || path == "/api/controls/listen" || path.StartsWithSegments("/api/controls/radio-logo") || path.StartsWithSegments("/api/controls/command") || path.StartsWithSegments("/api/controls/obs")
         || path.StartsWithSegments("/api/state") || path.StartsWithSegments("/api/config") || path.StartsWithSegments("/api/art")
         || path.StartsWithSegments("/api/media") || path.StartsWithSegments("/api/volume") || path.StartsWithSegments("/api/quotas")
         || path == "/api/stocks" || path == "/api/stocks/minutes"
+        // opening a pushed entry's own page on the computer: a paired-phone action, checked per widget key
+        || path == "/api/open/push"
+        // opening a watchlist symbol's quote page on the computer: a paired-phone action; the address is
+        // one of two fixed pages for a code the widget's own watchlist already carries
+        || path == "/api/open/quote"
         || path == "/api/guba"
         // Home Assistant voice is a paired-phone action. The URL and token stay on this computer; recognized speech
         // is sent as free text to the local Agent and then to this user's Home Assistant conversation API. /api/ha/test
@@ -263,6 +269,10 @@ public static class Lan
         || path == "/api/jira" || path == "/api/jira/open"
         // the same two for a Task board with Linear as its source (never the key or an issue's address)
         || path == "/api/linear" || path == "/api/linear/open"
+        // the Task board widget with Todoist as its source: task titles, project names, due dates and priority for a widget
+        // of this phone (never the API token, Todoist IDs, descriptions or URLs), plus opt-in completion by opaque per-session
+        // handle and opt-in opening of Todoist or a displayed task on the PC
+        || path == "/api/todoist" || path == "/api/todoist/complete" || path == "/api/todoist/open"
         // the Gitea widget: the pull requests' repository, number, title, author and CI state (read-only; never the address
         // or the token)
         || path == "/api/gitea"
@@ -308,7 +318,7 @@ public static class Lan
         || path.StartsWithSegments("/api/approvals")
         || path.StartsWithSegments("/api/widget") || path.StartsWithSegments("/api/games/rtss") || path.StartsWithSegments("/api/calendar") || path.StartsWithSegments("/api/feeds") || path.StartsWithSegments("/api/photos") || path == "/api/camera"
         // the same widget enlarged: the screen as video, and how many displays its button goes through
-        || path == "/api/camera/video" || path == "/api/camera/displays" || path == "/api/spectrum" || path.StartsWithSegments("/api/docker") || path.StartsWithSegments("/api/obs") || path.StartsWithSegments("/api/discord") || path == "/api/steam" || path == "/api/steam/avatar" || path == "/api/slack" || path == "/api/slack/refresh" || path.StartsWithSegments("/api/batteries") || path.StartsWithSegments("/api/clipboard") || path.StartsWithSegments("/api/ha/states") || path.StartsWithSegments("/api/ha/toggle") || path.StartsWithSegments("/api/rules/pause") || path.StartsWithSegments("/api/phone/battery") || path.StartsWithSegments("/api/stream") || path.StartsWithSegments("/api/trackpad") || path == "/api/pair/claim" || path == "/api/wake/macs" || path == "/api/bridge/clipboard" || path == "/api/bridge/stream" || path == "/api/bridge/notification" || IsWebhook(path);
+        || path == "/api/camera/video" || path == "/api/camera/displays" || path == "/api/spectrum" || path.StartsWithSegments("/api/docker") || path.StartsWithSegments("/api/obs") || path.StartsWithSegments("/api/discord") || path == "/api/steam" || path == "/api/steam/avatar" || path == "/api/slack" || path == "/api/slack/refresh" || path.StartsWithSegments("/api/batteries") || path.StartsWithSegments("/api/clipboard") || path.StartsWithSegments("/api/ha/states") || path.StartsWithSegments("/api/ha/toggle") || path.StartsWithSegments("/api/rules/pause") || path.StartsWithSegments("/api/phone/battery") || path.StartsWithSegments("/api/stream") || path.StartsWithSegments("/api/trackpad") || path == "/api/pair/claim" || path == "/api/wake/macs" || path == "/api/bridge/clipboard" || path == "/api/bridge/stream" || path == "/api/bridge/notification" || path == "/api/bridge/battery" || IsWebhook(path);
 
     /// <summary>
     /// The one Wi-Fi path that needs no key: a phone pairing without USB trades a one-time code for it (see

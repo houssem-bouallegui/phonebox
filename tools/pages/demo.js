@@ -93,7 +93,7 @@
           }
           return options;
         };
-        return { appearance: null, id, title: t.title, icon: t.icon, enabled: true, idleSec: null, widgets: t.widgets.map((w) => {
+        return { appearance: null, id, title: t.title, titleFromTemplate: true, icon: t.icon, enabled: true, idleSec: null, widgets: t.widgets.map((w) => {
           const n = (seen[w.type] = (seen[w.type] || 0) + 1);
           const control = w.type === 'docker' || /^obs(-|$)/.test(w.type) ? { control: true } : {};
           return { ...w, id: n === 1 ? w.type : `${w.type}-${n}`, options: { ...defaultsFor(w.type), ...(w.options || {}), ...control } };
@@ -217,7 +217,7 @@
       // store, so a config that sets them also needs /agent/api/plugin mocked (see plugin-widget.spec.js)
       plugins: Array.isArray(c.plugins) ? c.plugins.map(({ id, rev, api, widgets }) => ({ id, rev, api, widgets })) : [],
       pluginApi: [1],
-      pages: (c.pages || []).map((p) => ({ id: p.id, title: p.title, icon: p.icon, enabled: p.enabled !== false, subPage: p.subPage === true ? true : undefined, idleSec: p.idleSec ?? null, appearance: p.appearance ?? null,
+      pages: (c.pages || []).map((p) => ({ id: p.id, title: p.title, titleFromTemplate: p.titleFromTemplate === true, icon: p.icon, enabled: p.enabled !== false, subPage: p.subPage === true ? true : undefined, idleSec: p.idleSec ?? null, appearance: p.appearance ?? null,
         // like AgentConfig.ToPublic: the page's photo background options, without the folder (that stays with the agent)
         photoBg: photoBgFor(p.photoBg),
         // pictureRev: the agent sets it while the page has its own uploaded picture and uses it; the demo serves no
@@ -244,9 +244,8 @@
       // like MqttActions.ForPhone: the actions an MQTT widget on an enabled page lists with its control option on, without
       // their topics, payloads, QoS or retain flags
       mqttActions: mqttActionsFor(c),
-      // bridge: the agent says whether this computer has a phone bridge (macOS) and whether its switch is on; the demo has
-      // none, so only a config that sets it carries it (see bridge-overview.spec.js)
-      ...(c.bridge ? { bridge: { clipboard: !!c.bridge.clipboard, supported: c.bridge.supported === true } } : {}),
+      // Only a demo config that sets bridge capabilities advertises them (see bridge-overview.spec.js).
+      ...(c.bridge ? { bridge: { clipboard: !!c.bridge.clipboard, supported: c.bridge.supported === true, battery: c.bridge.battery === true } } : {}),
       // like AgentConfig.ToPublic: the WorkBuddy switches as booleans, so the phone can follow them (the paths and
       // timeouts stay with the agent). showProgress is the switch the sessions widget's light sits behind.
       ...(c.workBuddy ? { workBuddy: { phoneApprovals: !!c.workBuddy.phoneApprovals, sessions: !!c.workBuddy.sessions,
@@ -518,15 +517,19 @@
   // made-up calendar around the current time: one meeting is on now
   function calendar() {
     const day = new Date(new Date().toDateString()).getTime(), H = 3600e3, M = 60e3, t = now();
-    const ev = (title, start, mins, cal, color, location, allDay = false) => ({ title, start, end: start + mins * M, allDay, location, calendar: cal, color });
+    // an opaque id per event, so the open endpoint can refuse an unknown one; from the title alone, as some of these
+    // events start relative to now
+    const evId = (title) => { let hsh = 5381; for (const ch of title) hsh = ((hsh << 5) + hsh + ch.codePointAt(0)) >>> 0; return 'e' + hsh.toString(16); };
+    // the work calendar is published, so its events carry their own page; a personal export has none
+    const ev = (title, start, mins, cal, color, location, allDay = false, url = null) => ({ title, start, end: start + mins * M, allDay, location, calendar: cal, color, id: evId(title), url });
     const work = '#60a5fa', home = '#34d399';
     const utcDay = (n) => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate() + n); };
     return { updated: t - 4 * M, errors: [], events: [
-      ev('Design review', t - 20 * M, 45, 'Work', work, 'Room 4'),
-      ev('1:1 with Sam', t + 90 * M, 30, 'Work', work, null),
+      ev('Design review', t - 20 * M, 45, 'Work', work, 'Room 4', false, 'https://work.example/events/design-review'),
+      ev('1:1 with Sam', t + 90 * M, 30, 'Work', work, null, false, 'https://work.example/events/1-1-with-sam'),
       ev('Gym', day + 18.5 * H, 60, 'Personal', home, null),
-      ev('Release day', utcDay(1), 24 * 60, 'Work', work, null, true), // all-day: UTC midnight of the date, as the agent sends it
-      ev('Sprint planning', day + 33.5 * H, 60, 'Work', work, 'Big room'),
+      ev('Release day', utcDay(1), 24 * 60, 'Work', work, null, true, 'https://work.example/events/release-day'),
+      ev('Sprint planning', day + 33.5 * H, 60, 'Work', work, 'Big room', false, 'https://work.example/events/sprint-planning'),
       ev('Lunch with Alex', day + 36 * H, 60, 'Personal', home, 'Noodle bar'),
       ev('Dentist', day + 2 * 24 * H + 10 * H, 45, 'Personal', home, null),
     ].sort((a, b) => a.start - b.start) };
@@ -601,9 +604,24 @@
           toReview: { me: 3, team: 2, available: true },
           myPrs: 4,
           needsMe: { changesRequested: 1, unansweredThreads: 1 },
+          // acme/cli#53 has CHANGES_REQUESTED; acme/api#409 has an unreplied review thread
+          needsMePrs: ['acme/cli#53', 'acme/api#409'],
           ciFailed: 1,
           mentions: 2
-        } },
+        },
+        // the contributions calendar ("green wall"): a stable pattern per day, zero days included —
+        // the agent sends it only while a widget shows the layout; the demo sends it along
+        contributions: (() => {
+          const out = [];
+          const start = new Date(n);
+          start.setUTCDate(start.getUTCDate() - 400);
+          for (let i = 0; i <= 400; i++) {
+            const d = new Date(start);
+            d.setUTCDate(d.getUTCDate() + i);
+            out.push({ date: d.toISOString().slice(0, 10), count: (d.getUTCDate() * 3 + d.getUTCMonth()) % 5 });
+          }
+          return out;
+        })() },
       // the same hook state and approval switch the settings page's demo shows (/api/workbuddy/hook, the defaults)
       // plus the usage aggregates the details panel draws (showUsage on: today, this month, the busiest models)
          hermes: { online: true, titles: true, agents: [
@@ -729,7 +747,7 @@
       { id: 'browser', name: 'Browser', pid: 102, deviceId: 'speaker', volume: 30, muted: false, peak: .25 },
     ] },
     media: [
-      { id: 'spotify', name: 'Spotify', title: 'Midnight Circuit', playing: true, position: 61000, duration: 214000, canSeek: true, canShuffle: true, canRepeat: true, shuffle: false, repeat: 'None' },
+      { id: 'spotify', name: 'Spotify', title: 'Midnight Circuit', artworkId: '11223344556677889900aabbccddeeff', playing: true, position: 61000, duration: 214000, canSeek: true, canShuffle: true, canRepeat: true, shuffle: false, repeat: 'None' },
       { id: 'browser', name: 'Browser', title: 'Engineering session', playing: false, position: 10000, duration: 600000, canSeek: true, canShuffle: false, canRepeat: false, shuffle: false, repeat: 'None' },
     ],
     monitors: [{ id: 'display', name: 'Desk display', brightness: 60, width: 2560, height: 1440, hz: 144 }],
@@ -774,7 +792,7 @@
     const shownAudio = { ...deckAudio, devices: deckAudio.devices.map(d => (d.direction === 'output' && hidden.includes(d.id) ? { ...d, hidden: true } : d)) };
     // Settings › Now playing (#1826): a player that doesn't count is marked, so a remote with no player chosen passes it by
     const apps = c.mediaApps?.mode === 'only' || c.mediaApps?.mode === 'except' ? (c.mediaApps.apps || []).map((a) => String(a).toLowerCase()) : [];
-    // by the deck's id and name, and by the key the demo's /api/media/apps offers for the same player
+    // by the deck's id and name, and by the key the demo's /api/media-apps offers for the same player
     const offered = { spotify: 'spotify.exe', browser: 'chrome' };
     const counts = (p) => !apps.length || (c.mediaApps.mode === 'only') === [p.id, p.name, offered[p.id]].some((n) => n && apps.includes(n.toLowerCase()));
     const shownMedia = deck.media.map((p) => ({ ...p, counts: counts(p) }));
@@ -1221,7 +1239,7 @@
     }
     // a Now playing or Synced lyrics widget on screen asks for a fresh reading (the agent's GET /api/media, #523)
     // Settings › Now playing offers the apps playing now (#1826): made-up ones here
-    if (path === '/api/media/apps' && method === 'GET') return json({ apps: [{ key: 'Spotify.exe', name: 'Spotify' }, { key: 'chrome', name: 'Chrome' }] });
+    if (path === '/api/media-apps' && method === 'GET') return json({ apps: [{ key: 'Spotify.exe', name: 'Spotify' }, { key: 'chrome', name: 'Chrome' }] });
     if (path === '/api/media' && method === 'GET') return json({ media: state(null).media });
     if (path.startsWith('/api/media/') && method === 'POST') return json({}, mediaAction(path.slice(11), q.has('ms') ? +q.get('ms') : null) ? 200 : 400);
     if (path === '/api/procs/kill' && method === 'POST') {
@@ -1294,7 +1312,19 @@
           { tool: 'Bash', detail: 'npm', at: n - 20e3, running: true },
         ] });
     }
-    if (path === '/api/calendar') return json(calendar());
+    if (path === '/api/calendar') {
+      const c = await config();
+      // per-event canOpen, as the agent computes it: the event carries an http(s) address and the widget's option
+      // is on; the addresses themselves stay here, like the agent's
+      const openOpt = shownWidgets(c).some((w) => ['agenda', 'nextup'].includes(w.type) && w.options?.open === true);
+      const cal = calendar();
+      return json({ ...cal, events: cal.events.map(({ url, ...e }) => ({ ...e, canOpen: openOpt && /^https?:\/\//i.test(url || '') })) });
+    }
+    if (path === '/api/calendar/open' && method === 'POST') {
+      const id = q.get('id') || '';
+      const okId = calendar().events.some((e) => e.id === id);
+      return okId ? json({ ok: true }) : json({ error: 'That event is no longer in the list' }, 400);
+    }
     if (path === '/api/docker') return json({ ...docker(), control: allows(await config(), (t) => t === 'docker') });
     // the MQTT widget: the state, the time of the last message and a kind of error, as the agent answers (never the broker or a topic)
     if (path === '/api/mqtt/status') { const c = await config(); return json(c.mqtt?.enabled === false ? { state: 'off', lastMessageAt: null, errorKind: null } : { state: 'connected', lastMessageAt: now() - 4000, errorKind: null }); }
@@ -1571,6 +1601,49 @@
         : view === 'important' ? c.star : view === 'planned' ? c.date : true));
       return json({ enabled: true, snapshot: { connected: true, cards } });
     }
+    // Task board with Todoist: made-up tasks across Inbox and projects (supports test, complete and open in demo)
+    if (path === '/api/todoist/test' && method === 'POST') {
+      const sent = parse(body) || {}, stored = (await config()).todoist || {};
+      const token = sent.token === undefined || sent.token === null ? stored.token : String(sent.token).trim();
+      if (!token) return json({ ok: false, errorKind: 'setup' });
+      return json({ ok: true, errorKind: null, projects: 2, tasks: 4, inbox: 3, statusCode: 200 });
+    }
+    if (path === '/api/todoist' || path === '/api/todoist/complete' || path === '/api/todoist/open') {
+      const c = await config(), board = panelWidget(c, q.get('widget'), 'trello');
+      if (board?.options?.source !== 'todoist') return json({}, 404);
+      const canComplete = board.options.completeTodoist === true;
+      const canOpen = board.options.openTodoist === true;
+      const done = new Set(store.get('pb-demo-todoist-done', []));
+      if (path === '/api/todoist/complete' && method === 'POST') {
+        const task = q.get('task');
+        if (!canComplete || !task || q.get('list') !== 'demo') return json({ ok: false }, 404);
+        done.add(task);
+        store.set('pb-demo-todoist-done', [...done]);
+        return json({ ok: true });
+      }
+      if (path === '/api/todoist/open' && method === 'POST') {
+        const task = q.get('task');
+        if (!canOpen || (task && q.get('list') !== 'demo')) return json({ ok: false }, 400);
+        return json({ ok: true });
+      }
+      const day = (offset) => {
+        const d = new Date(now());
+        d.setDate(d.getDate() + offset);
+        return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+      };
+      const view = ['inbox', 'today', 'planned', 'all'].includes(board.options.todoistView) ? board.options.todoistView : 'inbox';
+      const today = day(0);
+      const handle = canComplete || canOpen;
+      const all = [
+        { name: 'Send project proposal', list: 'Inbox', inbox: true, date: day(-1), star: true, priority: 4, task: '00000000-0000-0000-0000-000000000001' },
+        { name: 'Review pull requests', list: 'Inbox', inbox: true, date: today, star: false, priority: 3, task: '00000000-0000-0000-0000-000000000002' },
+        { name: 'Buy coffee beans', list: 'Inbox', inbox: true, date: null, star: false, priority: 1, task: '00000000-0000-0000-0000-000000000003' },
+        { name: 'Prepare sprint demo', list: 'Work', inbox: false, date: day(2), star: false, priority: 2, task: '00000000-0000-0000-0000-000000000004' },
+      ].filter((x) => !done.has(x.task))
+        .filter((x) => view === 'inbox' ? x.inbox : view === 'today' ? (x.date && x.date <= today) : view === 'planned' ? !!x.date : true)
+        .map(({ name, list, date, star, priority, task }) => ({ name, list, date, star, priority, task: handle ? task : null }));
+      return json({ enabled: c.todoist?.enabled !== false, canComplete, canOpen, list: 'demo', snapshot: { connected: true, errorKind: null, updated: now() - 60000, cards: all } });
+    }
     // Task board with Jira or Linear: made-up issues (an overdue one, one due today, one in six days, one without a date)
     const tracker = (path.match(/^\/api\/(jira|linear)(?:\/open)?$/) || [])[1];
     if (tracker) {
@@ -1601,7 +1674,7 @@
       const day = 86_400_000, t0 = new Date(); t0.setHours(17, 0, 0, 0);
       const card = (id, name, due, board, list, labels = [], done = false) => ({ id: id.repeat(24), name, due, done, board, list, labels });
       // as the agent: a tap opens a card only while a Task board widget has "Open cards on the PC" on
-      const canOpen = shownWidgets(await config()).some((w) => w.type === 'trello' && !['todo', 'github', 'jira', 'linear'].includes(w.options?.source) && w.options?.open === true);
+      const canOpen = shownWidgets(await config()).some((w) => w.type === 'trello' && !['todo', 'github', 'jira', 'linear', 'todoist'].includes(w.options?.source) && w.options?.open === true);
       return json({ enabled: true, canOpen, snapshot: { connected: true, error: null, updated: now() - 60000, checked: now() - 60000, cards: [
         card('a', 'Send the invoice', t0.getTime() - 2 * day, 'Work', 'Doing', [{ name: 'Urgent', color: 'red' }]),
         card('b', 'Review the release notes', t0.getTime(), 'Work', 'Review', [{ name: 'Docs', color: 'blue' }]),
@@ -1769,7 +1842,7 @@
         ...(on ? { version: '9.1.2', nodes: [node('pve1', 24, 38.4, 64, 2160000), node('pve2', 9, 11.2, 32, 777600)], guests: machines, guestCount: 7, guestsRunning: 5,
           storages: [{ name: 'backup', node: null, shared: true, used: 5.1 * TB, size: 8 * TB }, { name: 'local', node: 'pve1', shared: false, used: 212 * GB, size: 960 * GB },
             { name: 'local', node: 'pve2', shared: false, used: 96 * GB, size: 480 * GB }],
-          totals: { cpu: 24, cpuNode: 'pve1', mem: 49.6 * 2 ** 30, memTotal: 96 * 2 ** 30, used: 5.1 * TB + 308 * GB, size: 8 * TB + 1440 * GB, nodes: 2, storages: 3 } } : {}) });
+          totals: { cpu: 24, cpuNode: 'pve1', mem: 49.6 * 2 ** 30, memTotal: 96 * 2 ** 30, used: 5.1 * TB + 308 * GB, size: 8 * TB + 1440 * GB, nodes: 2, storages: 3, nodesUp: 2, cpus: 16 } } : {}) });
       return json({ enabled: on, at: t, servers: (k.servers || []).slice(0, 4).map((s, i) => s.type === 'unraid' ? unraid(s) : s.type === 'proxmox' ? proxmox(s) : !on ? { name: String(s.name || '').trim() || 'TrueNAS', type: 'truenas', state: 'off', errorKind: null, updated: null, info: null, pools: null, boot: null, live: null } : {
         name: String(s.name || '').trim() || 'TrueNAS', type: 'truenas', state: 'connected', errorKind: null, updated: t - 20000,
         info: { hostname: i ? 'backup' : 'nas', version: '25.04.2.6', uptimeSec: 1714065 - i * 86400, uptimeAt: t - 20000, model: 'AMD Ryzen 7 5700G with Radeon Graphics', cores: 16, load: [0.57, 0.7, 0.7] },
@@ -2171,6 +2244,27 @@
       bc.postMessage({ type: 'push', key, value, ttl });
       return json({ ok: true, key, version: pushVersion });
     }
+    // the pushed-open endpoint, as the agent answers it: the widget's option gates it per key, and the value's
+    // own time must still match, so a stale tap is refused. The demo cannot open a browser; it records what
+    // would have opened, for the tests.
+    if (path === '/api/open/push' && method === 'POST') {
+      const c = await config();
+      const key = q.get('key') || '';
+      const id = +(q.get('id') ?? -1);
+      const at = +(q.get('at') ?? -1);
+      const allowed = shownWidgets(c).some((w) => w.type === 'push' && (w.options?.key || '') === key && w.options?.open === true);
+      if (!allowed) return json({ error: 'Opening on the computer is off for this widget' }, 400);
+      const item = push[key];
+      if (!item || item.at !== at) return json({ error: 'That message is no longer in the list' }, 400);
+      const data = item.data;
+      const rows = data && typeof data === 'object' && Array.isArray(data.items) ? data.items : Array.isArray(data) ? data : [];
+      const entry = rows[id];
+      const url = entry && typeof entry === 'object' && typeof entry.url === 'string' && /^https?:/i.test(entry.url) ? entry.url : null;
+      if (!url) return json({ error: 'That message is no longer in the list' }, 400);
+      window.__demoOpened = window.__demoOpened || [];
+      window.__demoOpened.push({ key, id, url });
+      return json({ ok: true });
+    }
     if (path === '/api/rules/test' && method === 'POST') {
       // runs the rule's action once, like the agent's Test button
       const r = parse(body) || {};
@@ -2216,7 +2310,7 @@
     if (path === '/api/settings/file') return json(window.__demoSettingsFile || { ignored: [], kept: null });
     if (path === '/api/settings') {
       if (method === 'PUT') {
-        const { jellyfin: old = {}, kodi: oldKodi = {} } = await config(); // read first: nothing is waited for between the version check and the save
+        const { jellyfin: old = {}, kodi: oldKodi = {}, todoist: oldTodoist = {} } = await config(); // read first: nothing is waited for between the version check and the save
         // a save over settings that changed since this page loaded them is refused, as by the agent (X-Config-Version)
         const loaded = headers.get('X-Config-Version');
         if (loaded && +loaded !== cfgVersion()) return json({ error: 'The settings were changed in another tab or window after this one loaded them. Reload the page to see them; the changes made here were not saved.' }, 409);
@@ -2246,6 +2340,12 @@
           delete k.passwordSet;
           k.port = port(k);
         }
+        if (c.todoist) { // write-only personal API token: omitted keeps stored one, "" clears it
+          const td = c.todoist;
+          td.token = (td.token ?? oldTodoist.token)?.trim() || '';
+          if (!td.token) delete td.token;
+          delete td.tokenSet;
+        }
         if (Array.isArray(c.lights?.elgato)) { // as LightsConfig.Normalized: an id stays when its light is renamed, and no two are the same
           const ids = new Set();
           for (const l of c.lights.elgato) if (!/^[a-z0-9-]{1,48}$/.test(l.id || '') || ids.has(l.id)) delete l.id; else ids.add(l.id);
@@ -2263,6 +2363,7 @@
       const shown = JSON.parse(JSON.stringify(await config()));
       if (shown.jellyfin) { shown.jellyfin.apiKeySet = !!shown.jellyfin.apiKey; delete shown.jellyfin.apiKey; }
       if (shown.kodi) { shown.kodi.passwordSet = !!shown.kodi.password; delete shown.kodi.password; }
+      if (shown.todoist) { shown.todoist.tokenSet = !!shown.todoist.token; delete shown.todoist.token; }
       return json(shown, 200, { 'X-Config-Version': String(cfgVersion()), 'X-GitHub-Wanted': githubWanted(shown) ? '1' : '0' });
     }
     if (path === '/api/games/rtss/measure' && method === 'POST') { demoRtss.state = 'measuring'; return json(demoRtssSnapshot(false)); }
@@ -2290,8 +2391,10 @@
         notes: '- Night screen: a *flashlight* option lights the phone\'s flash\n  or a white screen for a few minutes.' },
     ] });
     if (path === '/api/stocks') return json({ quotes: [
-      { code: 'sh000001', name: 'Shanghai Composite', price: 3375.21, change: 17.12, changePct: 0.51 },
-      { code: 'hk00700', name: '腾讯控股', englishName: 'TENCENT', price: 410.8, change: -1.2, changePct: -0.29 },
+      { code: 'sh000001', name: 'Shanghai Composite', market: 'A', time: '20260102150003', price: 3375.21, change: 17.12, changePct: 0.51 },
+      { code: 'hk00700', name: '腾讯控股', englishName: 'TENCENT', market: 'HK', time: '2026/01/02 16:08:00', price: 410.8, change: -1.2, changePct: -0.29 },
+      { code: 'usaapl', name: 'Apple', market: 'US', time: '2026-01-02 16:00:01', price: 190.1, change: 1.2, changePct: 0.63 },
+      { code: 'sh600000', name: 'SPDB', market: 'A', time: '20260102150003', price: 7.1, change: 0.05, changePct: 0.71 },
     ], updated: now() });
     if (path === '/api/stocks/minutes') {
       if (q.get('code') === 'sh000001') return json({
@@ -2302,8 +2405,18 @@
         points: [['0930', 412], ['0935', 411.25], ['0940', 411.4], ['0945', 410.8]],
         prevClose: 412, updated: now(),
       });
+      if (q.get('code') === 'usaapl') return json({
+        points: [['0930', 188.9], ['0935', 189.4], ['0940', 189.2], ['0945', 190.1]],
+        prevClose: 188.9, updated: now(),
+      });
+      if (q.get('code') === 'sh600000') return json({
+        points: [['0930', 7.05], ['0935', 7.08], ['0940', 7.07], ['0945', 7.1]],
+        prevClose: 7.05, updated: now(),
+      });
       return json({ error: 'code not in watchlist' }, 404);
     }
+    if (path === '/api/workbuddy/form-snippet') return json({ snippet: '{\n  "Elicitation": []\n}', port: 8765 });
+    if (path === '/api/workbuddy/form-snippet/check') return json({ found: false, portMatches: null, shapeOk: null });
     if (path === '/api/workbuddy/hook') return json({ installed: false, path: '~/.workbuddy/settings.json', paths: [{ label: null, path: '~/.workbuddy/settings.json', exists: true, installed: false }, { label: 'Global', path: '~/.workbuddy-ai/settings.json', exists: true, installed: false }] });
     // the Pet widget's own Claude Code hook (Settings › AI), off until installed
     if (path === '/api/pet/hook') return json({ installed: false, path: '' });
@@ -2385,6 +2498,8 @@
     if (url.pathname.slice(i) === '/api/font') return realFetch(input, init);
     // a plugin's bundle comes from the agent's plugin store, which the demo does not have: a test answers
     if (url.pathname.slice(i) === '/api/plugin') return realFetch(input, init);
+    // Custom HTML images live on the computer. Only the read goes to the network for browser tests.
+    if (url.pathname.slice(i).startsWith('/api/widget/') && url.pathname.includes('/asset/') && (init.method || 'GET') === 'GET') return realFetch(input, init);
     // the Pet widget's characters are PNG frames on the computer: the demo has none, and the tests serve their own
     if (url.pathname.slice(i).startsWith('/api/pets')) return realFetch(input, init);
     return handle((init.method || 'GET').toUpperCase(), url.pathname.slice(i), url.searchParams, init.body, new Headers(init.headers || {}));

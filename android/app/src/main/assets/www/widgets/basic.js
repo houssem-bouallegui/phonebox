@@ -1,5 +1,6 @@
-import { $, dayReady, dayTime, dayToday, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneMediaPlayers, phoneMediaPlayerIcon, selectPhoneMediaPlayer, openPhoneMediaPlayer, setPhoneMediaPlayerOrder, phoneAudio, phoneMute, phoneVolume, resolveMedia, setMediaChoice, LOCALE, mediaHtml, METRICS, metricOf, PANEL_HEADERS, PREVIEW, Q_STYLE, providerLogo, S_ORDER, scrollBehavior, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, idle, keyButton, setKeyFace, labelled, levelOf, linkGitHubPullRequest, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushIsOn, pushView, quotaProviders, quotaWanted, hiddenAccountsFor, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, releaseArt, configMark, configReadSince, loadConfig, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, cpuModel, cpuSensors, degText, gpuFan, gpuPower, store, t, tick, toast, toolTitle, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, mainCount, gotoPageRef, tapPlayPause, endPlayHold, seekMedia, notePic, wallNow, clockNow, noteColour, noteTellers, notesChanged, markNotesRead, nightOn, dimmed, setText, boxOf, refreshQuotas } from '../main.js';
+import { $, dayReady, dayTime, dayToday, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneMediaPlayers, phoneMediaPlayerIcon, selectPhoneMediaPlayer, openPhoneMediaPlayer, setPhoneMediaPlayerOrder, phoneAudio, phoneMute, phoneVolume, resolveMedia, setMediaChoice, LOCALE, mediaHtml, METRICS, metricOf, PANEL_HEADERS, PREVIEW, Q_STYLE, providerLogo, S_ORDER, scrollBehavior, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, idle, keyButton, setKeyFace, labelled, levelOf, linkGitHubPullRequest, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushIsOn, pushView, quotaProviders, quotaWanted, hiddenAccountsFor, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, releaseArt, configMark, configReadSince, loadConfig, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, cpuModel, cpuSensors, degText, gpuFan, gpuPower, store, t, tick, toast, toolTitle, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, mainCount, gotoPageRef, tapPlayPause, endPlayHold, seekMedia, notePic, wallNow, clockNow, noteColour, noteTellers, notesChanged, markNotesRead, nightOn, dimmed, setText, boxOf, refreshQuotas, openOnPc } from '../main.js';
 import { W } from '../registry.js';
+import { markdown } from './markdown.js';
 import { weatherCity } from '../main.js';
 import { weekStartDay } from './time.js';
 import { invalidateDeckState, deckState, listenToggleButton, isSilencingSpeakers } from './controls.js';
@@ -156,6 +157,47 @@ function fitClockStatus(status) {
 /** A text in its own direction (a <bdi>), replaced only when it is another one. */
 const setBdi = (el, text) => { if (el.firstChild?.nodeName !== 'BDI') el.replaceChildren(h('bdi', null, text)); else setText(el.firstChild, text); };
 
+// Seven segments clockwise from the top, then the middle. Only redraw digits that change.
+const segmentMasks = [63, 6, 91, 79, 102, 109, 125, 7, 127, 111];
+function clockFace(look, time, hh, ap, colon, ss) {
+  let set;
+  if (look === 'hour') {
+    const parts = [0, 1, 2, 3].map(() => h('i'));
+    time.append(hh, ap, h('div', 'ck-bar', parts.map((i) => h('span', null, i))));
+    set = (H, M) => { setText(hh, H); parts.forEach((i, n) => { i.style.width = Math.min(1, Math.max(0, M / 15 - n)) * 100 + '%'; }); };
+  } else if (look === 'flip' || look === 'seven') {
+    const digits = Array.from({ length: 4 }, () => h('span', 'ck-digit'));
+    if (look === 'seven') for (const digit of digits) digit.append(...Array.from({ length: 7 }, () => h('i')));
+    time.append(digits[0], digits[1], colon, digits[2], digits[3], h('span', 'ck-extra', ss, ap));
+    let previous = '';
+    set = (H, M) => {
+      const value = pad(H) + pad(M);
+      digits.forEach((digit, i) => {
+        if (previous[i] === value[i]) return;
+        if (look === 'flip') setText(digit, value[i]);
+        else Array.from(digit.children).forEach((bar, bit) => bar.classList.toggle('on', !!(segmentMasks[value[i]] & (1 << bit))));
+      });
+      previous = value;
+    };
+  } else {
+    const cols = Array.from({ length: cfg.display?.showSeconds === false ? 4 : 6 }, () => ({ dots: [8, 4, 2, 1].map(() => h('i')), digit: h('small') }));
+    time.append(...cols.map((c) => h('span', 'ck-col', c.dots, c.digit)), ap);
+    set = (H, M, S) => cols.forEach((c, n) => {
+      const digit = (pad(H) + pad(M) + pad(S))[n];
+      setText(c.digit, digit);
+      c.dots.forEach((dot, i) => dot.classList.toggle('on', !!(digit & (8 >> i))));
+    });
+  }
+  time.classList.add('clock-' + look);
+  time.setAttribute('role', 'img');
+  return (now, h12) => {
+    const H = now.getHours();
+    set(h12 ? String(H % 12 || 12) : pad(H), now.getMinutes(), now.getSeconds());
+    const said = now.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', second: look !== 'hour' && cfg.display?.showSeconds !== false ? '2-digit' : undefined, hour12: h12 });
+    if (time.getAttribute('aria-label') !== said) time.setAttribute('aria-label', said);
+  };
+}
+
 W.clock = {
   bare: true, needs: ['tick', 'state', 'weather', 'quotas', 'work'],
   create(box, { o }) {
@@ -165,7 +207,9 @@ W.clock = {
     const wx = o.weather !== false ? wxBlock() : null;
     box.classList.toggle('clock-centered', o.align === 'center');
     box.classList.toggle('no-colon-blink', o.blinkColon === false);
-    const time = h('div', 'clock', hh, colon, mm, ss, ap);
+    const look = ['hour', 'binary', 'flip', 'seven'].includes(o.look) ? o.look : '';
+    const time = look ? h('div', 'clock') : h('div', 'clock', hh, colon, mm, ss, ap);
+    const face = look ? clockFace(look, time, hh, ap, colon, ss) : null;
     // Side by side: the time on one side, the date and the weather on the other; with neither there is nothing to put there.
     // With the weather, the date sits above the time and the weather has its column to itself (#2276): a narrow card gives
     // the weather's lines the whole column, not what is left beside the date.
@@ -177,7 +221,7 @@ W.clock = {
     else if (side) box.append(status || '', h('div', 'clock-row', time, h('div', 'clock-info', date)));
     else box.append(status || '', time, date || '', wx || '');
     // the date above the time side by side takes its height from the time, as in the stacked layout
-    box.style.setProperty('--tf', (0.84 - (status ? 0.1 : 0) - (date && (!side || wx) ? 0.11 : 0) - (wx && !side ? 0.2 : 0)).toFixed(2));
+    box.style.setProperty('--tf', (0.84 - (look === 'hour' ? 0.14 : 0) - (status ? 0.1 : 0) - (date && (!side || wx) ? 0.11 : 0) - (wx && !side ? 0.2 : 0)).toFixed(2));
     const fit = date || wx ? fitClockLines(box, date, wx) : () => {};
     // a card that changes width draws its status line again, the quota readings first: what it gave up may fit now, or
     // more may have to go (renderStatus, then fitClockStatus)
@@ -198,7 +242,8 @@ W.clock = {
         if (kind === 'tick') {
           const now = wallNow();
           const H = now.getHours(), h12 = hour12();
-          setText(hh, h12 ? String(H % 12 || 12) : pad(H));
+          if (face) face(now, h12);
+          else setText(hh, h12 ? String(H % 12 || 12) : pad(H));
           setText(ap, h12 ? clockPeriod(now) : '');
           mm.textContent = pad(now.getMinutes());
           ss.textContent = cfg.display?.showSeconds === false ? '' : pad(now.getSeconds());
@@ -324,6 +369,8 @@ function holdDrag(el, { start, move, end, cancel, instant = false }) {
   return drop; // for destroy(): a press still waiting to arm must not arm on a slider that is gone
 }
 
+const MEDIA_OBJECTS = ['vinyl', 'ring', 'cassette'];
+
 W.media = {
   needs: ['state', 'fast', 'media'], // 'media': the agent reads the players every second while this is on screen
   create(box, { o, page, w, attention }) {
@@ -340,7 +387,25 @@ W.media = {
     const wifi = box.querySelector('[data-wifi]');
     if (wifi) wifi.textContent = t('status.wiFi');
     for (const name of ['aria-label', 'title']) box.querySelector('.m-swap').setAttribute(name, t('w.mediaSwitch'));
-    box.classList.toggle('media-centered', o.align === 'center');
+    // Look: the cover behind everything, all in one row, or an object drawn around the cover (media-looks.css)
+    const object = MEDIA_OBJECTS.includes(o.look), look = object || ['cover', 'row'].includes(o.look) ? o.look : '';
+    if (look && !object) box.classList.add('media-look-' + look);
+    if (look === 'cover') box.prepend(box.querySelector('.art-wrap')); // out of the part that slides when the player changes
+    if (look === 'cassette') box.querySelector('.art-wrap').append(h('span', 'm-tape', h('i'), h('i')));
+    const inView = look === 'vinyl' || look === 'cassette' // nothing turns on a page out of view
+      ? new IntersectionObserver((entries) => box.classList.toggle('in-view', entries[entries.length - 1].isIntersecting)) : null;
+    inView?.observe(box);
+    // An object needs room: where its box would come out smaller than this, the widget looks as in Classic
+    const wearObject = () => {
+      if (!box.clientWidth) return;
+      const on = (yes) => { box.classList.toggle('media-object', yes); box.classList.toggle('media-look-' + look, yes); };
+      on(true);
+      const art = box.querySelector('.art-wrap');
+      if (Math.min(art.offsetWidth, art.offsetHeight) < (look === 'cassette' ? 40 : 56)) on(false);
+    };
+    const roomWatch = object && typeof ResizeObserver === 'function' ? new ResizeObserver(wearObject) : null;
+    roomWatch?.observe(box);
+    box.classList.toggle('media-centered', o.align === 'center' && look !== 'row');
     box.classList.toggle('media-artwork-fit', o.artworkFit === 'fit');
     for (const size of ['large', 'xlarge', 'none']) box.classList.toggle('media-btn-' + size, o.buttonSize === size);
     box.classList.toggle('media-no-volume', o.showVolume === false); // the volume row and its mute button stay out
@@ -352,6 +417,13 @@ W.media = {
     const resolved = () => resolveMedia(source, widgetKey);
     const current = () => resolved().media;
     const img = q('.art'), vol = q('.volr');
+    // known: whether the player tells how far the song is. Without it the ring and the reels show neither start nor end.
+    const setFill = (width, known = true) => {
+      q('.fill').style.width = width;
+      box.classList.toggle('no-position', !known);
+      // for the ring and the cassette, in steps too small to see: each one draws them again
+      if (look === 'ring' || look === 'cassette') q('.art-wrap').style.setProperty('--at', known ? (Math.round(parseFloat(width) * 3.6) / 360).toFixed(4) : '.5');
+    };
     const showTitle = wholeTitle(q('.m-title'), box);
     const sourceIcon = q('.m-source-icon');
     const sourceIcons = {
@@ -450,7 +522,8 @@ W.media = {
     const lyricFetcher = lyricEl ? createLyricFetcher(`widget=${encodeURIComponent(widgetKey)}`, true) : null;
     const paintLyric = (m) => {
       if (!lyricEl) return;
-      const at = lyricLines.length && m ? lyricAt(lyricLines, mediaPosMs(m)) : -1;
+      const hasPos = !!(m && (Number(m.durMs) > 0 || m.posKnown === true));
+      const at = lyricLines.length && hasPos ? lyricAt(lyricLines, mediaPosMs(m)) : -1;
       const line = at >= 0 ? lyricLines[at].text : '';
       lyricEl.hidden = !line;
       if (line) { if (lyricEl.textContent !== line) lyricEl.textContent = line; }
@@ -694,7 +767,7 @@ W.media = {
     };
     const paintScrub = (ms, m = current()) => {
       const pct = (ms / m.durMs) * 100;
-      q('.fill').style.width = pct + '%';
+      setFill(pct + '%');
       q('.m-pos').textContent = tip.textContent = fmtTime(ms);
       bar.style.setProperty('--tip', pct + '%');
       paintAria(ms);
@@ -850,14 +923,16 @@ W.media = {
             const pos = mediaPosMs(m);
             // to the next whole pixel: four times a second a hair's breadth would lay the page out for nothing to see
             const px = boxOf(q('.bar'))[0], at = pos / m.durMs, width = +((px ? Math.round(at * px) / px : at) * 100).toFixed(2) + '%';
-            if (q('.fill').style.width !== width) q('.fill').style.width = width;
+            if (q('.fill').style.width !== width) setFill(width);
             setText(q('.m-pos'), fmtTime(pos));
             if (Math.floor(pos / 1000) !== ariaSec) { ariaSec = Math.floor(pos / 1000); paintAria(pos); } // once a second, not every 250 ms
             paintLyric(m);
           } else if (m.app === 'Internet Radio') {
             const pos = mediaPosMs(m);
-            q('.fill').style.width = m.playing ? '100%' : '0';
+            setFill(m.playing ? '100%' : '0', false);
             setText(q('.m-pos'), fmtTime(pos));
+          } else if (m.posKnown === true) {
+            paintLyric(m);
           }
           return;
         }
@@ -897,7 +972,7 @@ W.media = {
           sourceIcon.replaceChildren();
           showTitle(t('w.nothingPlaying'));
           q('.m-artist').textContent = t('w.pressToResume');
-          q('.fill').style.width = '0';
+          setFill('0', false);
           q('.m-pos').textContent = q('.m-dur').textContent = '0:00';
           ariaSec = -1; paintAria(0); bar.setAttribute('aria-disabled', 'true');
           if (artKey !== '') { artKey = ''; img.classList.remove('on'); setArtColor(null); }
@@ -913,12 +988,12 @@ W.media = {
         showTitle(m.idle ? t('w.nothingPlaying') : (m.title || tp('Unknown track')));
         q('.m-artist').textContent = m.idle ? t('w.pressToResume') : ([m.artist, m.album].filter(Boolean).join(' · ') || '—');
         if (m.app === 'Internet Radio' && !(m.durMs > 0)) {
-          q('.fill').style.width = m.playing ? '100%' : '0';
+          setFill(m.playing ? '100%' : '0', false);
           q('.m-pos').textContent = fmtTime(m.posMs || 0);
           q('.m-dur').textContent = m.playing ? tp('LIVE') : '0:00';
         } else {
           q('.m-dur').textContent = fmtTime(m.durMs);
-          if (!(m.durMs > 0)) { q('.fill').style.width = '0'; q('.m-pos').textContent = '0:00'; } // nothing left from the song before
+          if (!(m.durMs > 0)) { setFill('0', false); q('.m-pos').textContent = '0:00'; } // nothing left from the song before
         }
         // the slider's range and value for assistive technology (its maximum defaults to 100 without this)
         if (m.durMs > 0) {
@@ -926,7 +1001,7 @@ W.media = {
           bar.setAttribute('aria-disabled', String(!m.canSeek));
           if (!scrub) {
             const pos = nowMs(m);
-            q('.fill').style.width = (pos / m.durMs) * 100 + '%';
+            setFill((pos / m.durMs) * 100 + '%');
             q('.m-pos').textContent = fmtTime(pos);
             ariaSec = Math.floor(pos / 1000);
             paintAria(pos);
@@ -945,7 +1020,7 @@ W.media = {
           else { img.classList.remove('on'); setArtColor(null); }
         }
       },
-      destroy() { clearTimeout(letGo); artKey = ''; showTitle.stop(); releaseArt(img); dropBar(); dropVol(); endScrub(false); cancelVolumeDrag(); cancelPlayerDrag(false); listenParts?.destroy(); lyricFetcher?.invalidate(); },
+      destroy() { inView?.disconnect(); roomWatch?.disconnect(); clearTimeout(letGo); artKey = ''; showTitle.stop(); releaseArt(img); dropBar(); dropVol(); endScrub(false); cancelVolumeDrag(); cancelPlayerDrag(false); listenParts?.destroy(); lyricFetcher?.invalidate(); },
     };
   },
 };
@@ -1013,7 +1088,13 @@ W.stat = {
           setBdi(sub2, more.join(' · ') || ' ');
         }
         setBdi(sub, line || ' ');
-        chart(canvas, [{ data: hist[m.hist || o.metric] || (m.hist ? [] : hist.cpu), color: c, max: Math.max(floor, m.max(s)) }]);
+        // The GPU tile can carry a second line: the memory (VRAM) use next to the computation load,
+        // both percent on the same scale. Off, the tile is the plain single-series one.
+        const dual = shown === 'gpu' && o.gpuMemGraph === true;
+        chart(canvas, dual ? [
+          { data: hist.gpu || [], color: c, max: Math.max(floor, m.max(s)) },
+          { data: hist.vram || [], color: color('--ram'), max: 100 },
+        ] : [{ data: hist[m.hist || o.metric] || (m.hist ? [] : hist.cpu), color: c, max: Math.max(floor, m.max(s)) }]);
       },
     };
   },
@@ -1074,7 +1155,12 @@ W.chart = {
     // alone do not say which is which, so the typed title replaces the computed label; empty keeps it
     const ownTitle = typeof o.title === 'string' && o.title.trim() ? o.title : '';
     const label = ownTitle || (single ? metricLabel(single, 'name') : isNet ? tp('Network') : keys.map((k) => metricLabel(metrics[k], 'name')).join(' · '));
-    box.style.setProperty('--c', color((single || metrics[keys[0]]).color));
+    // a colour of your own for a single-series chart (#2617): two disk or sensor charts can look different;
+    // validated as 6-digit hex because chart() appends alpha digits directly to the stroke colour
+    const ownColor = single && o.customColor === true
+      ? (typeof o.color === 'string' && /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#38bdf8') : '';
+    const seriesColor = (m) => ownColor || color(m.color);
+    box.style.setProperty('--c', seriesColor(single || metrics[keys[0]]));
     const head = hideTitle ? null : h('div', 's-head', h('span', 's-label', label), h('span', 's-name', ''));
     const main = h('div', 's-main');
     const canvas = h('canvas');
@@ -1089,7 +1175,7 @@ W.chart = {
     if (keys.includes('cpu')) bindCpuDetails(box);
     else if (keys.includes('ram')) bindProcessLink(box, 'mem');
     return {
-      theme() { box.style.setProperty('--c', color((single || metrics[keys[0]]).color)); },
+      theme() { box.style.setProperty('--c', seriesColor(single || metrics[keys[0]])); },
       update() {
         const s = D.state;
         if (!s) return;
@@ -1129,7 +1215,7 @@ W.chart = {
         }
         chart(canvas, keys.map((k) => {
           const m = metrics[k];
-          return { data: hist[m.hist || k] || [], color: color(m.color), max: Math.max(m.rate ? floor : 0, m.max(s)) };
+          return { data: hist[m.hist || k] || [], color: seriesColor(m), max: Math.max(m.rate ? floor : 0, m.max(s)) };
         }), { grid: true });
       },
     };
@@ -1696,13 +1782,14 @@ W.sessions = {
     // One paint for the fold: rows in server order minus the ones currently live, then at
     // most one trailing control (Load more when a page follows, Retry after a failure, an
     // empty note when there is nothing). Called by every path that can change visibility.
-    const histPaint = (more, retry) => {
+    const histPaint = (more, retry, note) => {
       const live = liveIds();
       const kids = [];
       for (const [id, r] of histRows) {
         if (live.has(id)) continue; // hidden while live, kept so it returns when the chat ends
         kids.push(histRow(r));
       }
+      if (note) kids.push(note); // why the last page is missing, above its Retry
       if (more) kids.push(more);
       else if (retry) kids.push(retry);
       else if (!kids.length) kids.push(h('div', 'empty', tp('No history yet')));
@@ -1801,6 +1888,18 @@ W.sessions = {
     let pendingNative = 0;
     const tokens = (n) => n == null ? '—' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
     const statusText = (s) => s.status === 'busy' ? t('sess.working') : s.status === 'waiting' ? t('sess.waiting') : s.status === 'shell' ? t('sess.shell') : s.status === 'completed' ? t('sess.completed') : s.status === 'failed' ? t('sess.failed') : s.status === 'stopped' ? t('sess.stopped') : s.status === 'unknown' ? tp('unknown') : s.outcome === 'completed' ? t('sess.completed') : s.outcome === 'failed' ? t('sess.failed') : s.outcome === 'aborted' ? t('sess.aborted') : t('sess.idle');
+    // Which session row an approval card belongs to: the card carries the session id, and a row's id
+    // ends with ':<session>' (a Codex row is named after its file, rollout-<time>-<session>.jsonl).
+    const isOf = (s, a) => !!a.session && (String(s.id).endsWith(':' + a.session) || (s.tool === 'codex' && String(s.id).endsWith('-' + a.session + '.jsonl')));
+    // What a WorkBuddy row is waiting on, read from its own pending approval card: the card's kind names
+    // the wait (a question is a form to fill, anything else a permission to grant). Only WorkBuddy rows
+    // wear this — other tools' waitingFor fields are never read here, and a long silence is not a wait.
+    const waitingReason = (s) => {
+      if (s.tool !== 'workbuddy') return '';
+      const a = approvals.find((x) => x.reply !== true && isWorkBuddyApproval(x) && isOf(s, x));
+      if (!a) return '';
+      return a.kind === 'question' ? tp('Waiting for form') : tp('Waiting for permission');
+    };
     // The tool each session comes from: one glyph in the list, a glyph and a name in the details panel.
     const toolIcon = (tool) => tool === 'copilot' ? '✦' : tool === 'claude' || tool === 'codex' ? providerLogo(Q_STYLE[tool]) : tool === 'cursor' ? '◆' : tool === 'opencode' ? '◈' : tool === 'antigravity' ? Q_STYLE.antigravity.logo : tool === 'grok' ? Q_STYLE.grok.logo : tool === 'workbuddy' ? '❖' : tool === 'pi' ? 'π' : tool === 'gentle-shell' ? '❯' : tool === 'vibe' ? '◇' : tool === 'zcode' ? '⬡' : tool === 'minimax-code' ? '✻' : tool === 'commandcode' ? '⌘' : tool === 'hermes' ? '☿' : tool === 'cline' ? '⌬' : tool === 'kiro' ? Q_STYLE.kiro.logo : tool === 'dsh' ? '✦' : '◎';
     const ageText = (since) => clockNow() - since < 60_000 ? 'just now' : shortDur(clockNow() - since) + ' ago';
@@ -1832,7 +1931,7 @@ W.sessions = {
           : tp('The conversation is off. Turn it on in Settings › Claude Code › Show the conversation on the phone.');
       const message = (m, full) => h('div', 'conv-msg ' + m.role,
         h('span', 'conv-who', m.role === 'user' ? tp('You') : assistantLabel()),
-        h('div', full ? 'conv-text' : 'conv-text clamp', full ? m.text : clip(m.text, 500)));
+        h('div', full ? 'conv-text md' : 'conv-text md clamp', markdown(full ? m.text : clip(m.text, 500))));
       const render = () => {
         const prevList = box.querySelector('.conv-list');
         // a list read to its end follows the chat as new messages come in; one scrolled back stays where it is (#460)
@@ -1894,12 +1993,12 @@ W.sessions = {
       const timer = setInterval(load, 3000);
       return () => { gone = true; clearInterval(timer); };
     };
-    // WorkBuddy's setup check: three lines — the hook, the approval switch and the heartbeat's
-    // age. All of them come from the agent's own "work" frame (D.work.workbuddy: booleans the
-    // agent judged — the hook's settings path names the user's home folder and never travels),
-    // so the card also works over Wi-Fi and USB and never phones home for the path. Anything
-    // that cannot be read says "unknown" rather than "on": a check that fails must not pass
-    // itself (fail-loud). Values go in with textContent only. The card follows the latest
+    // WorkBuddy's setup check: four lines — the hook, the approval switch, the port match and
+    // the heartbeat's age. All of them come from the agent's own "work" frame (D.work.workbuddy:
+    // booleans the agent judged — the hook's settings path names the user's home folder and never
+    // travels), so the card also works over Wi-Fi and USB and never phones home for the path.
+    // Anything that cannot be read says "unknown" rather than "on": a check that fails must not
+    // pass itself (fail-loud). Values go in with textContent only. The card follows the latest
     // "work" frame every second while it is open, so the heartbeat's age keeps counting and
     // turns stale when the agent says so; it returns the function that stops that.
     const workbuddyCheck = (panel, first) => {
@@ -1915,9 +2014,15 @@ W.sessions = {
         // had no time at all: there is nothing to judge, so it reads unknown, not stale.
         const beat = s.heartbeat > 0 ? s.heartbeat : s.since > 0 ? s.since : null;
         const beatAge = beat != null ? Math.max(0, Math.round((agentClock() - beat) / 1000)) : null;
+        const skip = wb?.skipped;
+        const skipAge = skip != null && typeof skip === 'object' ? Math.max(0, Math.round((agentClock() - skip.at) / 1000)) : null;
         const rows = [
           [tp('Hook'), wb == null ? null : wb.installed === true ? tp('installed') : wb.installed === false ? tp('not installed') : null],
           [tp('Agent setting'), wb == null ? null : wb.approvals === true ? tp('on') : wb.approvals === false ? tp('off') : null],
+          // whether the hook commands in the settings files point at this agent's port:
+          // true when a match is found, false when a file was read but none matched,
+          // null (unknown) when no file could be read — a check that fails must not pass
+          [tp('Port'), wb == null ? null : wb.hookPortMatches === true ? tp('matches') : wb.hookPortMatches === false ? tp('does not match') : null],
           // A quiet heartbeat is a long silence, not a finished session — the row's own status
           // (drawn above) still says "working". Calling it "stale" reads as if the chat had ended,
           // so show how long ago the last beat was instead, in the panel's own words. Both spellings
@@ -1927,6 +2032,14 @@ W.sessions = {
           [tp('Last heartbeat'), beatAge == null ? null
             : beatAge < 60 ? tpv('{n}s ago', { n: beatAge })
             : t('time.ago', { dur: shortDur(beatAge * 1000) })],
+          // the latest silent-path receipt: why a WorkBuddy prompt was left to the computer
+          // instead of the phone, as a stable code and how long ago it happened. The code is
+          // a short ASCII enum — no question text, no chat words, no path — so it is safe to
+          // show on the phone. Undefined (an older agent that does not send the field) reads
+          // unknown; null (newer agent, nothing skipped) reads None.
+          [tp('Last not delivered'), skip === undefined ? null
+            : skip === null ? tp('None')
+            : skip.code + ' · ' + (skipAge < 60 ? tpv('{n}s ago', { n: skipAge }) : t('time.ago', { dur: shortDur(skipAge * 1000) }))],
         ];
         box.replaceChildren(h('div', 'conv-h', tp('WorkBuddy check')), ...rows.map(([label, text]) => {
           const strong = h('strong', null, text ?? tp('unknown'));
@@ -2184,7 +2297,9 @@ W.sessions = {
           // in the map, so the repaint only rebuilds a handful of DOM nodes and carries the
           // trailing button over. This runs even when histLoaded is false (e.g. after a failed
           // append): the rows already read stay visible and their live/hidden state stays current. #1693
-          histPaint(histBody.querySelector('.wb-history-more'), null);
+          const trailing = histBody.querySelector('.wb-history-more');
+          // a note beside the button says that the last page failed: it stays until Retry gets an answer
+          histPaint(trailing, null, trailing && histBody.querySelector('.empty'));
         }
         histWrap.hidden = !wbOn;
         }
@@ -2223,7 +2338,7 @@ W.sessions = {
             light.dataset.light = verdict;
             // the dot is decorative to a screen reader, but the answer itself is worth naming
             light.setAttribute('role', 'img');
-            light.setAttribute('aria-label', tp(verdict === 'red' ? 'Needs attention' : verdict === 'amber' ? 'Work in progress' : 'All clear'));
+            light.setAttribute('aria-label', tp(verdict === 'needs-you' ? 'Needs you' : verdict === 'red' ? 'Needs attention' : verdict === 'amber' ? 'Work in progress' : 'All clear'));
           }
         }
         // The day's totals, or nothing at all: null is the agent saying the feature is off, so the card is not drawn
@@ -2245,10 +2360,11 @@ W.sessions = {
           const cap = (n, more) => more ? n + '+' : String(n);
           const t0 = today.tasksDone | 0, files = today.files | 0;
           todayCard.replaceChildren(
-            h('div', 'wb-t-head', h('span', 'wb-t-label', 'WorkBuddy · ' + tp('Today')),
-              // the live count is the one figure that moves with the list under it, so it sits in the head next to the
-              // word "working" rather than in the grid: it is a state, not a total of what the day produced
-              today.live > 0 ? h('span', 'wb-t-live', tpv('{n} working', { n: today.live | 0 })) : null),
+            h('div', 'wb-t-head',
+              h('div', 'wb-t-label', 'WorkBuddy · ' + tp('Today')),
+              // the live count is the one figure that moves with the list under it, so it sits below the
+              // label rather than in the grid: it is a state, not a total of what the day produced
+              today.live > 0 ? h('div', 'wb-t-live', tpv('{n} working', { n: today.live | 0 })) : null),
             h('div', 'wb-t-grid',
               todayStat(tp('Tasks'), cap(t0, today.capped)),
               todayStat(tp('Files'), cap(files, today.capped)),
@@ -2287,7 +2403,6 @@ W.sessions = {
           // A WorkBuddy or OpenCode session still reads busy while its prompt waits on the phone. A finished turn's card
           // that only offers a reply is no prompt.
           // (Codex rows are named after their file, rollout-<time>-<session>.jsonl.)
-          const isOf = (s, a) => !!a.session && (String(s.id).endsWith(':' + a.session) || (s.tool === 'codex' && String(s.id).endsWith('-' + a.session + '.jsonl')));
           const asks = (s) => approvals.some((a) => a.reply !== true && isOf(s, a));
           const all = inEdition.map((s) => (s.status !== 'waiting' && asks(s) ? { ...s, status: 'waiting' } : s));
           // WorkBuddy's question cards name no session: counted, without a row
@@ -2331,6 +2446,7 @@ W.sessions = {
             h('span', 'sess-main', h('span', 'nm', titleOf(s)), h('span', 'sess-meta', [
               folderOf(s),
               [s.model, s.effort].filter(Boolean).join(' · ') || statusText(s),
+              waitingReason(s),
               // the running step's name, unless the full list below already shows it (past the 50 steps sent, it doesn't)
               prog ? tpv('{done}/{total} steps', { done: prog.done, total: prog.total })
                 + (prog.current && (detail !== 'full' || !prog.steps?.some((st) => st.status === 'in_progress')) ? ' · ' + prog.current : '') : '',
@@ -2520,28 +2636,128 @@ W.github = {
       if (n.type === 'PullRequest') linkGitHubPullRequest(row, n);
       return row;
     };
-    // Counter row elements
+    // Counter row elements: each chip filters the lists below (single-select; a second tap clears the filter).
+    // The chips are buttons so they are keyboard-reachable (Tab focuses, Enter/Space activates), and carry
+    // aria-pressed like the other toggle buttons in the panel.
     const counterRow = h('div', 'gh-counters');
-    const toReviewCounter = h('span', 'gh-counter', h('span', 'gh-c-label', t('w.gh.toReview')), h('span', 'gh-c-value'));
-    const myPrsCounter = h('span', 'gh-counter', h('span', 'gh-c-label', t('w.gh.myPrs')), h('span', 'gh-c-value'));
-    const needsMeCounter = h('span', 'gh-counter', h('span', 'gh-c-label', t('w.gh.needsMe')), h('span', 'gh-c-value'));
-    const ciFailedCounter = h('span', 'gh-counter', h('span', 'gh-c-label', t('w.gh.ciFailed')), h('span', 'gh-c-value'));
-    const mentionsCounter = h('span', 'gh-counter', h('span', 'gh-c-label', t('w.gh.mentions')), h('span', 'gh-c-value'));
-    counterRow.append(toReviewCounter, myPrsCounter, needsMeCounter, ciFailedCounter, mentionsCounter);
+    let filter = null; // null = all; one of the chip keys while a chip is selected
+    const chip = (labelKey, filterKey) => {
+      const b = h('button', 'gh-counter', h('span', 'gh-c-label', t(labelKey)), h('span', 'gh-c-value'));
+      b.dataset.filter = filterKey;
+      b.setAttribute('aria-pressed', 'false');
+      b.addEventListener('click', () => {
+        filter = filter === filterKey ? null : filterKey; // a second tap on the selected chip clears the filter
+        for (const c of counterRow.children) {
+          const on = c.dataset.filter === filter || (filter === null && c.dataset.filter === 'all');
+          c.classList.toggle('on', on);
+          c.setAttribute('aria-pressed', String(on));
+        }
+        listsContainer.scrollTop = 0; // a new filter starts the list at the top
+        render();
+      });
+      return b;
+    };
+    const toReviewCounter = chip('w.gh.toReview', 'toReview');
+    const myPrsCounter = chip('w.gh.myPrs', 'myPrs');
+    const needsMeCounter = chip('w.gh.needsMe', 'needsMe');
+    const ciFailedCounter = chip('w.gh.ciFailed', 'ciFailed');
+    const mentionsCounter = chip('w.gh.mentions', 'mentions');
+    // "All" chip: resets the filter to show everything. Sits first so it is the leftmost chip.
+    const allChip = h('button', 'gh-counter', h('span', 'gh-c-label', tp('All')));
+    allChip.dataset.filter = 'all';
+    allChip.setAttribute('aria-pressed', 'true'); // starts selected (filter is null = show all)
+    allChip.addEventListener('click', () => {
+      filter = null;
+      for (const c of counterRow.children) {
+        const on = c.dataset.filter === 'all';
+        c.classList.toggle('on', on);
+        c.setAttribute('aria-pressed', String(on));
+      }
+      listsContainer.scrollTop = 0;
+      render();
+    });
+    counterRow.append(allChip, toReviewCounter, myPrsCounter, needsMeCounter, ciFailedCounter, mentionsCounter);
     counterRow.style.display = 'none';
 
     // Container for lists
     const listsContainer = h('div', 'gh-lists');
-    listsContainer.append(
-      noteSec, notes,
-      h('div', 'gh-sec', h('span', null, tp('Review requests')), rc), rev,
-      h('div', 'gh-sec', h('span', null, tp('My pull requests')), mc), mine
-    );
+    const revSec = h('div', 'gh-sec', h('span', null, tp('Review requests')), rc);
+    const mineSec = h('div', 'gh-sec', h('span', null, tp('My pull requests')), mc);
+    const noMatch = h('div', 'gh-sec gh-nomatch', h('span', null, tp('No notifications match'))); // shown when a filter leaves every list empty
+    // A chip's count covers everything, but the agent sends only the first 8 pull requests and
+    // 12 notifications per host: the hint says the list shows fewer than the chip counted, so a
+    // tap never seems to open an empty list. Hidden while the filtered count reaches the chip's.
+    const notInList = h('div', 'gh-sec gh-partial', h('span', null, tp('{n} on GitHub, not in this list')));
+    notInList.style.display = 'none';
+    listsContainer.append(noteSec, notes, notInList, revSec, rev, mineSec, mine, noMatch);
+
+    // The contributions calendar (the layout's "contributions"), like the one on a GitHub profile: a column per week
+    // from Sunday, month names above, weekday names at the left. A box too narrow for the weeks scrolls, and starts at
+    // the newest ones.
+    const calMonths = h('div', 'gh-months'), calDays = h('div', 'gh-daycol'), calGrid = h('div', 'gh-grid');
+    const contribWrap = h('div', 'gh-contrib', calMonths, h('div', 'gh-cal', calDays, calGrid));
+    contribWrap.style.display = 'none';
+    calGrid.addEventListener('scroll', () => { calMonths.scrollLeft = calGrid.scrollLeft; });
+    let calDrawn = '', calList = null, calKey = '';
+    const drawCalendar = (list) => {
+      const win = +o?.days >= 1 ? Math.min(365, Math.floor(+o.days)) : 365; // as the agent reads it
+      if (list !== calList) { calList = list; calKey = JSON.stringify(list || null); }
+      const key = [calGrid.clientWidth, calGrid.clientHeight, win, o?.ghColors, LOCALE, calKey].join('|');
+      if (key === calDrawn) return;
+      calDrawn = key;
+      const day = (iso) => new Date(iso + 'T00:00:00Z'), iso = (d) => d.toISOString().slice(0, 10);
+      const shown = (list || []).filter((d) => /^\d{4}-\d\d-\d\d$/.test(d?.date)).slice(-win);
+      if (!shown.length) {
+        calMonths.replaceChildren(); calDays.replaceChildren();
+        calGrid.classList.remove('scrolls'); // nothing to scroll: a swipe turns the page again
+        calGrid.replaceChildren(h('div', 'empty', list ? tp('No contribution data') : t('w.loading')));
+        return;
+      }
+      const weeks = new Map(); // the week's Sunday -> its seven days
+      for (const d of shown) {
+        const at = day(d.date), row = at.getUTCDay();
+        at.setUTCDate(at.getUTCDate() - row);
+        const sunday = iso(at);
+        if (!weeks.has(sunday)) weeks.set(sunday, Array(7).fill(null));
+        weeks.get(sunday)[row] = d;
+      }
+      const max = Math.max(1, ...shown.map((d) => d.count || 0));
+      const level = (n) => n > 0 ? Math.min(4, Math.ceil(n / max * 4)) : 0;
+      const gap = 3, room = calGrid.clientWidth + calDays.offsetWidth;
+      const side = Math.max(6, Math.min(24, Math.floor((calGrid.clientHeight - 6 * gap) / 7), Math.floor((room - 30) / weeks.size) - gap));
+      contribWrap.style.setProperty('--gh-side', side + 'px');
+      contribWrap.classList.toggle('accent', o?.ghColors === 'accent');
+      calDays.replaceChildren(...[0, 1, 2, 3, 4, 5, 6].map((r) => h('span', null, side >= 10 && r % 2 // 2024-01-07 was a Sunday
+        ? new Date(Date.UTC(2024, 0, 7 + r)).toLocaleDateString(LOCALE, { weekday: 'short', timeZone: 'UTC' }) : '')));
+      calGrid.replaceChildren(...[...weeks.values()].map((week) => h('div', 'gh-week', ...week.map((d) => {
+        const c = h('div', 'gh-day' + (d ? ' l' + level(d.count) : ' none'));
+        if (d) c.title = `${d.date}: ${d.count}`;
+        return c;
+      }))));
+      let month = -1, right = -1;
+      const base = calDays.offsetWidth + gap, labels = [];
+      [...weeks.keys()].forEach((sunday, i) => {
+        const at = day(sunday), x = base + i * (side + gap);
+        if (at.getUTCMonth() === month) return;
+        month = at.getUTCMonth();
+        if (x < right) return; // no room beside the month before
+        const name = h('span', null, at.toLocaleDateString(LOCALE, { month: 'short', timeZone: 'UTC', calendar: 'gregory' }));
+        name.style.left = x + 'px';
+        right = x + name.textContent.length * 7 + 6;
+        labels.push(name);
+      });
+      const end = h('i'); end.style.left = base + weeks.size * (side + gap) - gap - 1 + 'px'; // as wide as the weeks, to scroll with them
+      calMonths.replaceChildren(...labels, end);
+      calGrid.classList.toggle('scrolls', calGrid.scrollWidth > calGrid.clientWidth + 1); // its swipes are its own then (main.js)
+      calGrid.scrollLeft = calGrid.scrollWidth;
+      calMonths.scrollLeft = calGrid.scrollLeft;
+    };
+    const calSize = new ResizeObserver(() => { if (contribWrap.style.display !== 'none') drawCalendar(D.work?.github?.contributions); });
+    calSize.observe(calGrid);
 
     box.append(h('div', 'w-head', h('span', 's-label', 'GitHub'), user, bell),
-      counterRow, listsContainer, err);
-    return {
-      update() {
+      counterRow, listsContainer, contribWrap, err);
+    const render = () => {
         const g = D.work?.github;
         if (!g) return;
         const multi = (g.hosts?.length || 0) > 1;
@@ -2549,42 +2765,111 @@ W.github = {
           ...(g.errors || []).map(({ host, error }) => h('div', null, `${host}: ${tp(error)}`)));
         // the list is the widget's own option (off by default); the agent sends no titles while no widget asks for them
         const items = o?.notifications === true ? g.notificationItems || [] : [];
-        
+
         // Check if any counter option is enabled
         const hasCounters = o?.countToReview === true || o?.countMyPrs === true || o?.countNeedsMe === true || o?.countCiFailed === true || o?.countMentions === true;
         const layout = o?.layout || 'lists';
-        
+
         // If counters is null (all options off) render exactly today's card
         const counters = g.counters;
-        
+
         // Determine effective layout: if layout is 'counters' but no counter option is on, fall back to 'lists'
         const effectiveLayout = layout === 'counters' && !hasCounters ? 'lists' : layout;
-        
-        // notifications get up to half the rows, and only rows the two pull request lists (one row each at least) leave
-        // over: a short widget shows no notification rows rather than clipping its pull requests
-        // When the counter row is shown (any layout that also shows the lists), its height comes off the lists
-        const counterRowHeight = counterRow.offsetHeight || 25;
-        const countersShownAboveLists = hasCounters && effectiveLayout !== 'counters';
-        const availableHeight = box.clientHeight - err.offsetHeight;
-        const listAvailableHeight = countersShownAboveLists ? availableHeight - counterRowHeight - 40 : null;
-        
-        const withNotes = listAvailableHeight !== null ? Math.floor(listAvailableHeight / 25) : Math.floor((availableHeight - 118) / 25);
-        const nNotes = items.length ? Math.max(0, Math.min(items.length, Math.floor(withNotes / 2), withNotes - 2)) : 0;
-        noteSec.style.display = notes.style.display = nNotes ? '' : 'none';
-        const rows = listAvailableHeight !== null 
-          ? (nNotes ? withNotes - nNotes : Math.max(1, Math.floor((listAvailableHeight - 20) / 25)))
-          : (nNotes ? withNotes - nNotes : Math.max(1, Math.floor((availableHeight - 90) / 25)));
-        nc.textContent = g.notifications >= 50 ? '50+' : g.notifications;
-        notes.replaceChildren(...items.slice(0, nNotes).map((n) => noteRow(n, multi)));
+
+        // The contributions calendar is its own view: the counters and the lists step aside
+        if (effectiveLayout === 'contributions') {
+          counterRow.style.display = 'none';
+          listsContainer.style.display = 'none';
+          contribWrap.style.display = 'flex';
+          user.textContent = multi
+            ? g.hosts.map(({ host, user }) => user ? `${host} @${user}` : host).join(' · ')
+            : g.user ? '@' + g.user : '';
+          bell.replaceChildren(rich(`🔔 ${g.notifications >= 50 ? '50+' : g.notifications}`));
+          drawCalendar(g.contributions);
+          return;
+        }
+        contribWrap.style.display = 'none';
+
+        // A chip's predicate reuses the same data the chip counts come from: the two pull-request lists are the
+        // review-requested and my-open-PR sets themselves, "needs me" uses the exact PR ids the agent sent for
+        // CHANGES_REQUESTED decisions and unreplied review threads (older agents fall back to the review decision),
+        // CI failure is the check state, and mentions are the notification reasons. The lists are the widget's own
+        // arrays, so membership is by object identity; a notification (GhNote) never matches a pull-request
+        // predicate and vice versa.
+        const inFilter = (item, f) => {
+          switch (f) {
+            case 'toReview': return g.reviewRequests.includes(item);
+            case 'myPrs': return g.myPrs.includes(item);
+            case 'needsMe': {
+              const ids = counters?.needsMePrs;
+              return Array.isArray(ids)
+                ? ids.includes(item.repo + '#' + item.number)
+                : item.review === 'CHANGES_REQUESTED';
+            }
+            case 'ciFailed': return item.ci === 'FAILURE' || item.ci === 'ERROR';
+            case 'mentions': return item.reason === 'mention' || item.reason === 'team_mention';
+            default: return true;
+          }
+        };
+        const keep = (list) => filter === null ? list : list.filter((it) => inFilter(it, filter));
+        const fNotes = keep(items), fRev = keep(g.reviewRequests), fMine = keep(g.myPrs);
+
         user.textContent = multi
           ? g.hosts.map(({ host, user }) => user ? `${host} @${user}` : host).join(' · ')
           : g.user ? '@' + g.user : '';
         bell.replaceChildren(rich(`🔔 ${g.notifications >= 50 ? '50+' : g.notifications}`));
-        rc.textContent = g.reviewRequests.length;
-        mc.textContent = g.myPrs.length;
-        const nRev = Math.min(g.reviewRequests.length || 1, Math.max(1, Math.floor(rows / 2)));
-        rev.replaceChildren(...(g.reviewRequests.length ? g.reviewRequests.slice(0, nRev).map((p) => prRow(p, false, multi)) : [h('div', 'gh-pr', t('w.noReviews'))]));
-        mine.replaceChildren(...(g.myPrs.length ? g.myPrs.slice(0, Math.max(1, rows - nRev)).map((p) => prRow(p, true, multi)) : [h('div', 'gh-pr', t('w.noPrs'))]));
+
+        // Section counts: the bell and the chips always show the totals; the section numbers show what is visible
+        // (the whole list is rendered and scrolls, so the visible count is the filtered count).
+        // With Notifications off the Mentions chip has nothing to filter: it stays a plain count,
+        // like the bell, and its chip press only the sections it can actually narrow.
+        nc.textContent = filter === null ? (g.notifications >= 50 ? '50+' : g.notifications) : fNotes.length;
+        rc.textContent = filter === null ? g.reviewRequests.length : fRev.length;
+        mc.textContent = filter === null ? g.myPrs.length : fMine.length;
+
+        const showNotes = fNotes.length > 0, showRev = fRev.length > 0, showMine = fMine.length > 0;
+        // A filtered-out section hides with its title; without a filter an empty section keeps its
+        // "nothing here" row — except the notifications one, which hides without rows as before.
+        noteSec.style.display = notes.style.display = (filter === null ? fNotes.length > 0 : showNotes) ? '' : 'none';
+        revSec.style.display = (filter !== null && !showRev) ? 'none' : '';
+        mineSec.style.display = (filter !== null && !showMine) ? 'none' : '';
+        notes.replaceChildren(...fNotes.map((n) => noteRow(n, multi)));
+        // A hidden section hides its rows too: a filtered-out list shows no "nothing here"
+        // row (the empty state covers a fully empty filter), while without a filter the
+        // placeholder keeps the section from collapsing to a bare title.
+        rev.replaceChildren(...(fRev.length ? fRev.map((p) => prRow(p, false, multi))
+          : (filter === null ? [h('div', 'gh-pr', t('w.noReviews'))] : [])));
+        mine.replaceChildren(...(fMine.length ? fMine.map((p) => prRow(p, true, multi))
+          : (filter === null ? [h('div', 'gh-pr', t('w.noPrs'))] : [])));
+        noMatch.style.display = filter !== null && !showNotes && !showRev && !showMine ? '' : 'none';
+
+        // The count behind the chip can cover more than the list holds (the agent sends the first
+        // 8 pull requests and 12 notifications per host): the hint shows when it does, and the
+        // empty state never reads as "nothing on GitHub" while the chip says otherwise.
+        const chipTotalOf = (f) => {
+          switch (f) {
+            case 'toReview': case 'myPrs': case 'needsMe': case 'ciFailed': case 'mentions': {
+              if (f === 'toReview') {
+                const tr = counters?.toReview;
+                return tr == null || tr.available === false ? null : (tr.me || 0) + (tr.team || 0);
+              }
+              if (f === 'myPrs') return counters?.myPrs;
+              if (f === 'needsMe') {
+                const nm = counters?.needsMe;
+                return nm == null || nm.changesRequested == null ? null : nm.changesRequested + (nm.unansweredThreads || 0);
+              }
+              return counters?.[f];
+            }
+            default: return null;
+          }
+        };
+        const chipTotal = chipTotalOf(filter);
+        const listTotal = filter === 'mentions' ? fNotes.length : fRev.length + fMine.length + fNotes.length;
+        // A null (unavailable, or an older agent) hides the hint; a smaller visible count shows it.
+        const partial = filter !== null && chipTotal != null && listTotal < chipTotal && listTotal > 0;
+        notInList.style.display = partial ? '' : 'none';
+        if (partial) notInList.querySelector('span').textContent =
+          tpv('{n} on GitHub, not in this list', { n: chipTotal });
 
         // Handle counters
         if (hasCounters) {
@@ -2679,7 +2964,22 @@ W.github = {
         } else {
           listsContainer.style.display = '';
         }
-      },
+
+        // The chip row's display is now resolved, so its height is exact; size the scroll area to the card's
+        // remaining space. When the layout is counters-only the container is hidden, so the height is moot.
+        // The card's height is set by the layout grid, so clientHeight is stable; the head's margin is part of it.
+        const headH = (box.querySelector('.w-head')?.offsetHeight || 30) + 8;
+        const errH = err.offsetHeight || 0;
+        const countersH = counterRow.offsetHeight || 0;
+        const listH = box.clientHeight - headH - countersH - errH - 8;
+        listsContainer.style.height = Math.max(40, listH) + 'px';
+        // The whole card stays as it is when no filter is on: the rows it shows are the layout's
+        // business (main.js), and only a filter turns the card into one scrolling list.
+        listsContainer.classList.toggle('filtered', filter !== null);
+      };
+    return {
+      update: render,
+      destroy() { calSize.disconnect(); },
     };
   },
 };
@@ -3468,6 +3768,25 @@ W.command = {
   },
 };
 
+function linkYouTubeVideo(row, id) {
+  if (PREVIEW || !bridge?.openYouTubeVideo || typeof id !== 'string' || !/^[A-Za-z0-9_-]{11}$/.test(id)) return;
+  row.setAttribute('role', 'button');
+  row.tabIndex = 0;
+  row.classList.add('push-video');
+  row.dataset.videoId = id;
+  const open = (event) => {
+    if (!event.isTrusted) return;
+    haptic();
+    bridge.openYouTubeVideo(id);
+  };
+  row.addEventListener('click', open);
+  row.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    if (!event.repeat) open(event);
+  });
+}
+
 W.push = {
   needs: ['push', 'tick'],
   create(box, { o }) {
@@ -3499,14 +3818,29 @@ W.push = {
       let body;
       if (style === 'list') {
         const items = v.items || (v.value != null ? [v.value] : []);
-        body = h('div', 'push-list', items.slice(0, 30).map((x) => {
+        body = h('div', 'push-list', items.slice(0, 30).map((x, i) => {
           if (x && typeof x === 'object') {
             const li = h('div', 'pl-i', h('span', 'pl-l', x.label ?? x.title ?? x.name ?? ''), h('span', 'pl-v', fmtValue(x.value ?? x.status ?? '')));
+            linkYouTubeVideo(li, v.items ? x.youtubeVideoId : item?.data?.youtubeVideoId);
+            // an entry that carries its own web address (the mail headers' Gmail link) opens it on the PC, but only
+            // when the widget's open option is on and the row is not already a video link: a tap must not start
+            // opening pages for people who have the widget today without asking for it
+            if (o.open === true && v.items && !li.classList.contains('push-video') && typeof x.url === 'string' && /^https?:/i.test(x.url)) {
+              li.classList.add('link');
+              li.onclick = () => {
+                haptic();
+                // the value's own time goes along: the agent refuses when the value was pushed again in between
+                openOnPc('/open/push?key=' + encodeURIComponent(key) + '&id=' + i + '&at=' + (item ? item.at : 0))
+                  .catch((e) => toast(e && e.message ? e.message : t('panel.pcNoAnswer'), 'err'));
+              };
+            }
             const lc = LEVEL_COLOR[x.level || levelOf({ value: x.value ?? x.status })];
             if (lc) li.style.setProperty('--lc', lc);
             return li;
           }
-          return h('div', 'pl-i', h('span', 'pl-l', fmtValue(x)));
+          const li = h('div', 'pl-i', h('span', 'pl-l', fmtValue(x)));
+          if (!v.items) linkYouTubeVideo(li, item?.data?.youtubeVideoId);
+          return li;
         }));
       } else if (style === 'gauge') {
         const min = v.min ?? (typeof o.min === 'number' ? o.min : 0), max = v.max ?? (typeof o.max === 'number' ? o.max : 100);
@@ -3524,8 +3858,17 @@ W.push = {
         const bar = body.querySelector('.track i');
         if (bar) bar.style.width = Math.max(0, Math.min(100, v.progress * 100)) + '%';
       }
+      if (style !== 'list') linkYouTubeVideo(body, item?.data?.youtubeVideoId);
       box.className = box.className.replace(/\bps-\w+/g, '') + ' ps-' + style;
+      // Follow the focused video across refreshes and reordering, never a different video in its slot.
+      const active = document.activeElement;
+      const videoId = box.contains(active) && active?.dataset?.videoId;
       box.replaceChildren(title, body);
+      if (videoId) {
+        const target = body.dataset.videoId === videoId ? body
+          : Array.from(body.querySelectorAll('.push-video')).find((row) => row.dataset.videoId === videoId);
+        target?.focus({ preventScroll: true });
+      }
     };
     return { update: render };
   },

@@ -17,9 +17,10 @@ async function load(page, language = 'en') {
 // The agent's "work" frame with the given today card on it; `today: null` is what an agent with the switch off sends.
 const setToday = (page, today) => page.evaluate(async (card) => {
   const { D, emit } = await import('/panel/main.js');
-  const base = D.work || { sessions: [], github: { user: null, notifications: 0, reviewRequests: [], myPrs: [], error: null },
-    workbuddy: { installed: true, approvals: false, sessions: true } };
-  D.work = { ...base, today: card };
+  let work = { sessions: [], github: { user: null, notifications: 0, reviewRequests: [], myPrs: [], error: null },
+    workbuddy: { installed: true, approvals: false, sessions: true }, ...D.work, today: card };
+  // the demo sends its own frames, without a card, whenever it likes: keep this one on them, or a slow run loses it halfway
+  Object.defineProperty(D, 'work', { configurable: true, enumerable: true, get: () => work, set: (w) => { work = { ...w, today: card }; } });
   emit('work');
 }, today);
 
@@ -49,6 +50,20 @@ test('the today card shows the day\'s figures and the live count', async ({ page
   await expect(card).not.toContainText('11334');
   // the live count sits in the head: it is a state, not one of the day's totals
   await expect(card.locator('.wb-t-live')).toHaveText('2 working');
+});
+
+test('the today label and the live count stack on two separate lines', async ({ page }) => {
+  await load(page);
+  await setToday(page, DAY);
+  const label = page.locator('.wb-t-head .wb-t-label');
+  const live = page.locator('.wb-t-head .wb-t-live');
+  await expect(label).toBeVisible();
+  await expect(live).toBeVisible();
+  const a = await label.boundingBox();
+  const b = await live.boundingBox();
+  // the live count must be below the label, not beside it on the same row
+  expect(b.y).toBeGreaterThanOrEqual(a.y + a.height);
+  expect(Math.abs(a.x - b.x)).toBeLessThan(4);
 });
 
 test('a pass past its read limit marks the counts with a +', async ({ page }) => {
@@ -94,13 +109,7 @@ test('a real day with nothing done still draws its zeroes', async ({ page }) => 
 test('the card carries counts only, never a name, a folder or a task subject', async ({ page }) => {
   await load(page);
   // the agent sends five numbers; even if a future agent slipped extra keys in, the card must not print them
-  await page.evaluate(async (card) => {
-    const { D, emit } = await import('/panel/main.js');
-    const base = D.work || { sessions: [], github: { user: null, notifications: 0, reviewRequests: [], myPrs: [], error: null },
-      workbuddy: { installed: true, approvals: false, sessions: true } };
-    D.work = { ...base, today: { ...card, name: 'secret-plan.md', path: 'C:\\Users\\someone\\proj\\a.ts', task: 'Rewrite the billing flow' } };
-    emit('work');
-  }, DAY);
+  await setToday(page, { ...DAY, name: 'secret-plan.md', path: 'C:\\Users\\someone\\proj\\a.ts', task: 'Rewrite the billing flow' });
   const card = page.locator('.wb-today');
   await expect(card).not.toBeEmpty();
   const text = await card.textContent();

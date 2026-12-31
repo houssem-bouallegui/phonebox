@@ -37,16 +37,16 @@ test('a break in the pushed-value version chain refetches the list', async ({ pa
 });
 
 /** Opens a page holding Push widgets for these keys (titled by key) next to each other. */
-async function showPushWidgets(page, keys) {
+async function showPushWidgets(page, keys, style) {
   await page.goto('/panel/style.css');
-  await page.evaluate((keys) => {
+  await page.evaluate(({ keys, style }) => {
     localStorage.clear();
     localStorage.setItem('pb-demo-config', JSON.stringify({
       night: { enabled: false }, rules: [], shortcuts: [], display: { language: 'en', idleReturnSec: 0 },
       pages: [{ id: 'one', title: 'One', enabled: true, widgets: keys.map((key, i) => (
-        { id: 'p' + i, type: 'push', x: i * 6, y: 0, w: 6, h: 4, options: { key, title: 'Key ' + key } })) }],
+        { id: 'p' + i, type: 'push', x: i * 6, y: 0, w: 6, h: 4, options: { key, style, title: 'Key ' + key } })) }],
     }));
-  }, keys);
+  }, { keys, style });
   await page.goto('/panel/');
   await expect.poll(async () => page.evaluate(async () => (await import('/panel/main.js')).pushVersion)).not.toBeNull();
   return keys.map((key) => page.locator('.w-push', { hasText: 'Key ' + key }));
@@ -159,4 +159,106 @@ test('a saved initial value of zero is shown until a value arrives for that key'
   expect(await push('DELETE')).toBe(true);
   await expect(widget.locator('.pv')).toHaveText('0');
   await expect(widget.locator('.push-age')).toHaveCount(0);
+});
+
+async function showVideoWidget(page, style) {
+  await page.addInitScript(() => {
+    window.__phoneboxKey = 'test-key';
+    window.__videos = [];
+    window.Android = {
+      openYouTubeVideo: (key, id) => window.__videos.push([key, id]),
+      haptic: () => {},
+    };
+  });
+  const [card] = await showPushWidgets(page, ['video'], style);
+  const push = (data) => page.evaluate(async (data) => {
+    await fetch('/api/push/video', { method: 'POST', body: JSON.stringify(data) });
+  }, data);
+  return { card, push };
+}
+
+test('a pushed YouTube ID opens only on an Android tap and follows the current value', async ({ page }) => {
+  const { card, push } = await showVideoWidget(page);
+  await push({ value: 'Watch', youtubeVideoId: 'aB3_-678901' });
+  const button = card.getByRole('button');
+  await expect(button).toHaveText('Watch');
+  await button.evaluate((el) => el.click());
+  expect(await page.evaluate(() => window.__videos)).toEqual([]);
+  await button.click();
+  await button.focus();
+  await push({ value: 'Watch again', youtubeVideoId: 'aB3_-678901' });
+  await expect(button).toHaveText('Watch again');
+  await expect(button).toBeFocused();
+  await push({ items: [
+    { label: 'Next', youtubeVideoId: '1234567890_' },
+    { label: 'Invalid', youtubeVideoId: '1234567890&' },
+    { label: 'URL', youtubeVideoId: 'https://youtu.be/1234567890_' },
+  ] });
+  await expect(button).toHaveText('Next');
+  await expect(button).not.toBeFocused();
+  await button.press('Enter');
+  expect(await page.evaluate(() => window.__videos)).toEqual([['test-key', 'aB3_-678901'], ['test-key', '1234567890_']]);
+});
+
+test('explicit list links a single value and follows the focused video when rows move', async ({ page }) => {
+  const { card, push } = await showVideoWidget(page, 'list');
+  const youtubeVideoId = 'aB3_-678901';
+  await push({ value: 'Watch', youtubeVideoId });
+  const row = card.locator('.pl-i[role=button]');
+  await expect(row).toHaveText('Watch');
+  await row.click();
+  const video = { value: 'Replay', youtubeVideoId };
+  const other = { label: 'Other', youtubeVideoId: '1234567890_' };
+  await push({ youtubeVideoId, items: [video, other, { label: 'Plain' }] });
+  await expect(row).toHaveCount(2);
+  await expect(row.first().locator('.pl-v')).toHaveCSS('text-decoration-line', 'underline');
+  await row.first().focus();
+  await push({ items: [other, video] });
+  await expect(row.last()).toHaveText('Replay');
+  await expect(row.last()).toBeFocused();
+  await page.keyboard.press('Space');
+  expect(await page.evaluate(() => window.__videos)).toEqual([['test-key', youtubeVideoId], ['test-key', youtubeVideoId]]);
+});
+
+test('a pushed YouTube ID stays plain text without the Android method', async ({ page }) => {
+  const [card] = await showPushWidgets(page, ['video']);
+  await page.evaluate(async () => {
+    await fetch('/api/push/video', { method: 'POST', body: JSON.stringify({ value: 'Watch', youtubeVideoId: 'aB3_-678901' }) });
+  });
+  await expect(card).toContainText('Watch');
+  await expect(card.getByRole('button')).toHaveCount(0);
+});
+
+test('a pushed entry opens on the computer only when the widget allows it', async ({ page }) => {
+  const config = (open) => JSON.stringify({
+    night: { enabled: false }, rules: [], shortcuts: [], display: { language: 'en', idleReturnSec: 0 },
+    pages: [{ id: 'one', title: 'One', enabled: true, widgets: [
+      { id: 'p0', type: 'push', x: 0, y: 0, w: 6, h: 4, options: { key: 'mail', style: 'list', title: 'Mail', open } },
+    ] }],
+  });
+  const pushList = () => page.evaluate(async () => {
+    await fetch('/api/push/mail', { method: 'POST', body: JSON.stringify({ items: [
+      { label: 'Inbox', url: 'https://mail.example/1' }, { label: 'Plain' }, { label: 'Other', url: 'http://ok/3' } ] }) });
+  });
+  // off by default: no row is tappable and nothing is asked of the computer
+  await page.goto('/panel/style.css');
+  await page.evaluate((c) => { localStorage.clear(); localStorage.setItem('pb-demo-config', c); }, config(false));
+  await page.goto('/panel/');
+  await expect.poll(async () => page.evaluate(async () => (await import('/panel/main.js')).pushVersion)).not.toBeNull();
+  await pushList();
+  const widget = page.locator('.w-push', { hasText: 'Mail' });
+  await expect(widget.locator('.pl-i')).toHaveCount(3);
+  await expect(widget.locator('.pl-i.link')).toHaveCount(0);
+  await widget.locator('.pl-i').first().click();
+  expect(await page.evaluate(() => window.__demoOpened || [])).toEqual([]);
+  // the option on: the rows with an address become tappable, and the tap carries the entry's index and the
+  // value's own time, which the demo checks like the agent does
+  await page.evaluate((c) => localStorage.setItem('pb-demo-config', c), config(true));
+  await page.reload();
+  await expect.poll(async () => page.evaluate(async () => (await import('/panel/main.js')).pushVersion)).not.toBeNull();
+  await pushList();
+  await expect(widget.locator('.pl-i.link')).toHaveCount(2);
+  await widget.locator('.pl-i.link').first().click();
+  await expect.poll(async () => page.evaluate(() => (window.__demoOpened || []).length)).toBe(1);
+  expect(await page.evaluate(() => window.__demoOpened[0])).toEqual({ key: 'mail', id: 0, url: 'https://mail.example/1' });
 });

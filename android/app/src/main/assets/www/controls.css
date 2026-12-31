@@ -105,12 +105,65 @@ input.deck-mic-big-slider::-moz-range-track{width:8px}input.deck-mic-big-slider:
 [dir="rtl"] .deck-vmeter .deck-meter-v{left:auto;right:8px}.deck-meter-v i{background:linear-gradient(0deg,#34d399 0 79%,#facc15 81% 94%,#fb7185 96%);clip-path:inset(100% 0 0 0)}.deck-meter-v b{position:absolute;left:-1px;right:-1px;height:2px;background:#f8fafc;bottom:0;transition:bottom .15s linear}.deck-muted .deck-meter-v b{opacity:.25}
 .deck-eq{display:flex;flex-direction:column;gap:6px;flex:1;min-height:0}.deck-eq-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.deck-eq-head .deck-caption{flex:1;min-width:0}.deck-eq-bands{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;flex:1;min-height:0}.deck-eq-band{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:0;min-width:0}.deck-eq-band .deck-slider,[dir="rtl"] .deck-eq-band input.deck-slider{writing-mode:vertical-lr;direction:rtl;flex:1;height:auto;min-height:60px;width:28px}.deck-eq-band .deck-value{font-size:10.5px;font-variant-numeric:tabular-nums}.deck-eq-hz{font-size:10.5px;opacity:.75}
 
+.deck-cover-row{display:flex;align-items:center;gap:12px;min-width:0;min-height:0;flex:1;overflow:hidden}
+.deck-cover-row>img{max-width:34%;max-height:100%;object-fit:contain;flex:none;border-radius:10px}
+.deck-cover-text{min-width:0;flex:1}
+.deck-cover-text>.deck-caption{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
 /* The picker occupies the title row only while a source can be chosen. */
+.deck-inline-sources>.deck-button>img{display:block;width:18px;height:18px;object-fit:contain;margin:auto;pointer-events:none}
 .deck-media-header{display:flex;flex:none;align-items:center;gap:4px;min-width:0}
 .deck-media-header>.w-title{min-width:0;text-overflow:ellipsis}
 .deck-inline-sources{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;flex:none;max-width:100%;margin-inline-start:auto}
 .deck-inline-sources>.deck-button{flex:none;min-width:36px;min-height:32px;padding:0 4px;font-size:12px;font-weight:700}
 .w-media-remote:has(>.deck-media-header){gap:3px}
+.w-media-remote.with-progress{gap:3px}
+.deck-progress:not([hidden]){display:flex;align-items:center;gap:10px;flex:none;direction:ltr}
+.deck-progress>.deck-slider{flex:1;width:0;margin:0;touch-action:none}
+.deck-progress>.deck-value{font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--muted)}
+@container (max-height:135px){
+  .with-progress>.deck-caption{display:none}
+  .with-progress>.deck-toolbar>.deck-button{min-height:26px;padding-block-start:0;padding-block-end:0}
+  .with-progress>.deck-track{font-size:13px}
+}
+@container (max-width:180px){.deck-progress>.deck-value{display:none}}
+@container (max-height:95px){.with-progress>.deck-progress{display:none}}
+/* Slim strip layout: one row — transport, position, volume — no tile chrome, no title. */
+.remote-strip-mode{flex-direction:row;align-items:center;gap:8px;padding:4px 10px}
+/* The hardware's glass: the strip reads as the bar itself — dark glass with rounded ends, a thin
+   bezel and a faint sheen — in every theme, because the bar above the keys looks the same by
+   day and by night. */
+.remote-strip-mode{
+  background:linear-gradient(180deg,#333338 0%,#1a1a1e 46%,#26262b 100%);
+  border:1px solid #00000070;
+  border-radius:11px;
+  box-shadow:inset 0 1px 0 #ffffff1c, inset 0 -1px 0 #00000066, 0 1px 3px #00000055;
+  /* the bar above the keys keeps light controls on black glass in daylight as at night: the strip
+     pins its own ink and accent so a light theme's dark controls never land on the glass */
+  color:#e6e6ea;
+  --muted:#a7a7b0;
+  --accent:#60a5fa;
+}
+/* The themes paint the buttons and slider thumbs from --widget-control-default-rgb on the widget
+   box, which a light theme turns black — and the derived slider variables are substituted on that
+   box before any child can override them. The strip's own controls therefore carry literal light
+   ink, so the glass keeps its hardware read in every theme. */
+.remote-strip-mode .deck-button{color:#e6e6ea;--widget-control-default-rgb:235,235,240}
+.remote-strip-mode .deck-slider{
+  --widget-slider-thumb:rgba(235,235,240,1);
+  --widget-slider-fill:rgba(235,235,240,.32);
+  --widget-slider-track:rgba(235,235,240,.16);
+  --widget-slider-solid:rgb(235,235,240);
+}
+.remote-strip-mode>.deck-track,.remote-strip-mode>.deck-caption{display:none}
+.remote-strip-mode>.deck-toolbar{flex:none;gap:2px;order:0}
+.remote-strip-mode>.deck-toolbar>.deck-button{min-height:30px;padding:4px 6px;background:transparent;border-color:transparent}
+.remote-strip-mode.with-progress>.deck-progress{display:flex;flex:1;min-width:80px;order:1}
+.remote-strip-mode>.deck-slider{flex:none;width:96px;order:2}
+/* At the widths the widget allows, the strip gives up parts in order — volume, then the readout,
+   then the position slider — so transport always fits what the tile permits. */
+@container (max-width:340px){.remote-strip-mode>.deck-slider{display:none}}
+@container (max-width:280px){.remote-strip-mode>.deck-progress>.deck-value{display:none}}
+@container (max-width:230px){.remote-strip-mode .deck-progress:not([hidden]){display:none}}
 @container (max-width:150px){
   .deck-media-header>.w-title{display:none}
   .deck-inline-sources>.deck-button{min-width:30px;min-height:24px}
@@ -123,7 +176,7 @@ input.deck-mic-big-slider::-moz-range-track{width:8px}input.deck-mic-big-slider:
   .w-media-remote>.deck-toolbar>.deck-button{flex:1;min-width:0;min-height:26px;padding:0}
 }
 /* Spotify library (#1283) */
-.spl-tabs{display:flex;gap:6px;margin-bottom:6px;flex:none}.spl-tabs .deck-button{flex:1;min-height:34px;padding:5px 8px}.spl-back{gap:6px}.spl-arrow{font-size:22px;line-height:1;width:16px;flex:none}.control-deck .deck-button.spl-more{min-height:38px;flex:none}
+.spl-search{display:flex;gap:6px;margin-bottom:6px;flex:none}.spl-search-input{min-width:0;flex:1;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--fg);padding:7px 9px;font:inherit}.spl-search-button{flex:none;border:0;border-radius:8px;background:var(--accent);color:var(--on-accent,#fff);padding:7px 10px;font:inherit}.spl-tabs{display:flex;gap:6px;margin-bottom:6px;flex:none}.spl-tabs .deck-button{flex:1;min-height:34px;padding:5px 8px}.spl-back{gap:6px}.spl-arrow{font-size:22px;line-height:1;width:16px;flex:none}.control-deck .deck-button.spl-more{min-height:38px;flex:none}
 [dir="rtl"] .radio-carousel,[dir="rtl"] .deck-trackpad{direction:ltr}
 [dir="rtl"] .radio-carousel .radio-card,[dir="rtl"] .deck-trackpad-surface{direction:rtl}
 /* Phone queue (#1638): the track the phone plays now, in the accent colour; the button to the phone's music switch */
@@ -163,3 +216,4 @@ html[data-theme="neumorphism"] .dev-servers .dev-card,html[data-theme="neumorphi
   .listen-body>.w-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .listen-volume>.ico{display:none}
 }
+

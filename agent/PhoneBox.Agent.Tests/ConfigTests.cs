@@ -907,6 +907,35 @@ public class ConfigTests
         }
     }
 
+    // discussion 2703: thick sliders are off by default, and the switch survives a save and reaches the phone
+    [Fact]
+    public void ThickSlidersDefaultsOff_IsSavedAndIsPublic()
+    {
+        Assert.False(Load("{}").Display.ThickSliders);
+        Assert.False(Load("""{ "display": { "thickSliders": "yes" } }""").Display.ThickSliders);
+        var path = Path.Combine(Path.GetTempPath(), "pb-thick-" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            File.WriteAllText(path, "{}");
+            Assert.Null(new ConfigStore(path).Save("""{ "display": { "thickSliders": true } }"""));
+            var again = new ConfigStore(path).Get();
+            Assert.True(again.Display.ThickSliders);
+            Assert.True(JsonSerializer.SerializeToElement(again.ToPublic(), ConfigStore.WriteOpts).GetProperty("display").GetProperty("thickSliders").GetBoolean());
+        }
+        finally { File.Delete(path); }
+    }
+
+    // a switch that only the page knows looks fine in the demo, but the agent drops it when it saves
+    [Fact]
+    public void EveryDisplaySettingOnThePageIsKnownToTheAgent()
+    {
+        using var page = new StreamReader(AppPaths.Resource("settings.html")!);
+        var bound = System.Text.RegularExpressions.Regex.Matches(page.ReadToEnd(), "data-bind=\"display\\.(\\w+)").Select(m => m.Groups[1].Value).Distinct().ToList();
+        Assert.True(bound.Count > 50);
+        var known = typeof(DisplayConfig).GetProperties().Select(p => JsonNamingPolicy.CamelCase.ConvertName(p.Name)).ToHashSet();
+        Assert.Empty(bound.Where(k => !known.Contains(k)));
+    }
+
     // #1940: page edges in the cutout strip stay off by default and reach the phone through ToPublic
     [Fact]
     public void PageEdgesCutoutDefaultsOffAndIsPublic()
@@ -1178,6 +1207,24 @@ public class ConfigTests
         Assert.Equal(allowed, c.AllowKill());
     }
 
+    [Theory]
+    [InlineData(null, false)] // not written: the title stays as it is, also when it is a catalog word
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    [InlineData("\"false\"", false)] // a hand-written string that is not the JSON true counts as unmarked, and the page survives
+    [InlineData("\"yes\"", false)]
+    [InlineData("0", false)]
+    [InlineData("null", false)]
+    public void ATemplateTitleMarkerIsLenientAndNeverDropsThePage(string? value, bool marked)
+    {
+        var marker = value is null ? "" : ", \"titleFromTemplate\": " + value;
+        var c = Load("{\"pages\":[{\"id\":\"p\",\"title\":\"Clock\"" + marker + ",\"widgets\":[{\"type\":\"clock\",\"x\":0,\"y\":0,\"w\":4,\"h\":4}]}]}");
+        var p = c.Pages.Single(); // the page loads with its widgets, whatever the marker holds
+        Assert.Equal("Clock", p.Title);
+        Assert.Equal(marked, p.TitleFromTemplate);
+        Assert.Equal("clock", Assert.Single(p.Widgets!).Type);
+    }
+
     [Fact]
     public void LegacyProcessPageKeepsTheKillSetting()
     {
@@ -1225,9 +1272,9 @@ public class ConfigTests
         Assert.False(Load("{}").Display.TabletRows);
         Assert.True(Load("""{ "display": { "tabletRows": true } }""").Display.TabletRows);
         // the default files are embedded in the agent, not copied next to the tests
-        foreach (var name in new[] { "config.default.json", "config.default.linux.json", "config.default.macos.json" })
+        foreach (var name in new[] { "windows", "linux", "macos" })
         {
-            using var stream = typeof(AgentConfig).Assembly.GetManifestResourceStream(name);
+            using var stream = DefaultSettings.Open(name);
             Assert.NotNull(stream);
             using var doc = System.Text.Json.JsonDocument.Parse(stream, new() { CommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true });
             Assert.Equal(System.Text.Json.JsonValueKind.False, doc.RootElement.GetProperty("display").GetProperty("tabletRows").ValueKind);
@@ -1548,6 +1595,8 @@ public class LanTests
     [InlineData("/api/ha/test", false)]
     [InlineData("/api/phones", false)]
     [InlineData("/api/rules/test", false)]
+    [InlineData("/api/controls/spotify/open/search", true)]
+    [InlineData("/api/controls/spotify/open/track", false)]
     [InlineData("/api/computer-time", true)]
     [InlineData("/api/computer-time/apps", false)]
     [InlineData("/api/computer-time/clear", false)]
@@ -2079,6 +2128,33 @@ public class PageSwipeConfigTests
     }
 }
 
+public class PageDirectionConfigTests
+{
+    [Theory]
+    [InlineData("{}", "sideways")]
+    [InlineData("""{"display":{"pageDirection":"sideways"}}""", "sideways")]
+    [InlineData("""{"display":{"pageDirection":"vertical"}}""", "vertical")]
+    [InlineData("""{"display":{"pageDirection":"diagonal"}}""", "sideways")]
+    [InlineData("""{"display":{"pageDirection":null}}""", "sideways")]
+    [InlineData("""{"display":{"pageDirection":2}}""", "sideways")]
+    public void APageDirectionThePanelDoesNotKnowIsSavedAsSideways(string inputJson, string direction)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"phonebox-pagedirection-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(path, "{}");
+            var store = new ConfigStore(path);
+            Assert.Null(store.Save(inputJson));
+            Assert.Equal(direction, store.Get().Display.PageDirection);
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(path + ".bak");
+        }
+    }
+}
+
 public class DisplayThemeConfigTests
 {
     private static DisplayConfig SavedDisplay(string input)
@@ -2105,13 +2181,25 @@ public class DisplayThemeConfigTests
     [InlineData("""{"display":{"theme":"terminal"}}""", "terminal")]
     [InlineData("""{"display":{"theme":"neumorphism"}}""", "neumorphism")]
     [InlineData("""{"display":{"theme":"depth"}}""", "depth")]
+    [InlineData("""{"display":{"theme":"liquid-glass"}}""", "liquid-glass")]
     [InlineData("""{"display":{"theme":"umber"}}""", "umber")]
+    [InlineData("""{"display":{"theme":"tiles"}}""", "tiles")]
     [InlineData("""{"display":{"theme":"slate"}}""", "slate")]
     [InlineData("""{"display":{"theme":"paper"}}""", "paper")]
     [InlineData("""{"display":{"theme":"system"}}""", "system")]
     [InlineData("""{"display":{"theme":"unknown"}}""", "default")]
     public void NormalizesThemeOnSave(string input, string expected) =>
         Assert.Equal(expected, SavedDisplay(input).Theme);
+
+    [Theory]
+    [InlineData("""{"display":{"themeMode":"light"}}""", "light")]
+    [InlineData("""{"display":{"themeMode":"system"}}""", "system")]
+    [InlineData("""{"display":{"themeMode":"sun"}}""", "sun")]
+    [InlineData("""{"display":{"themeMode":"noon"}}""", "dark")]
+    [InlineData("""{"display":{"themeMode":3}}""", "dark")]
+    [InlineData("{}", "dark")]
+    public void NormalizesThemeModeOnSave(string input, string expected) =>
+        Assert.Equal(expected, SavedDisplay(input).ThemeMode);
 
     [Theory]
     [InlineData("""{"display":{"fontStyle":"rounded"}}""", "rounded")]

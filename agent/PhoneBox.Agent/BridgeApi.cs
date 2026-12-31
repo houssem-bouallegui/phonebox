@@ -22,19 +22,21 @@ internal static class BridgeApi
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
     /// <summary>
-    /// POST /api/bridge/clipboard and GET /api/bridge/stream. <see cref="RequestGate"/> already refuses them on the local port;
+    /// Phone-only bridge routes. <see cref="RequestGate"/> already refuses them on the local port;
     /// each endpoint asks it again (a middleware moved in front of the gate must not open them), and the stream keeps asking.
     /// </summary>
     public static void Map(IEndpointRouteBuilder app, RequestGate gate)
     {
-        app.MapPost("/api/bridge/clipboard", (HttpContext ctx, ConfigStore cfg) =>
+        app.ForPhone("the phone's battery report").MapPost("/api/bridge/battery", (HttpContext ctx, ConfigStore _) =>
+            PostBatteryAsync(ctx, () => Authorized(gate, ctx)));
+        app.ForPhone("a copy made on the phone, for the Mac").MapPost("/api/bridge/clipboard", (HttpContext ctx, ConfigStore cfg) =>
             PostClipboardAsync(ctx, ctx.RequestServices.GetService<ClipboardBridge>(), cfg, () => Authorized(gate, ctx)));
-        app.MapPost("/api/bridge/notification", (HttpContext ctx, ConfigStore _) =>
+        app.ForPhone("the phone's notifications, for the Mac").MapPost("/api/bridge/notification", (HttpContext ctx, ConfigStore _) =>
             PostNotificationAsync(ctx, ctx.RequestServices.GetService<NotificationBridge>(), () => Authorized(gate, ctx)));
         // the Settings page's test button; not on the Wi-Fi allow-list (Lan.cs), so only this computer can ask for it
         app.MapPost("/api/bridge/notification/test", (HttpContext ctx) =>
             PostTestNotification(ctx.RequestServices.GetService<NotificationBridge>(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
-        app.MapGet("/api/bridge/stream", async (HttpContext ctx, ConfigStore cfg, BridgeStream bridge, IHostApplicationLifetime life) =>
+        app.ForPhone("the Mac's copies, for the phone").MapGet("/api/bridge/stream", async (HttpContext ctx, ConfigStore cfg, BridgeStream bridge, IHostApplicationLifetime life) =>
         {
             // what the request came with, so the open stream can be checked again with exactly that (see StreamAsync)
             var (port, https, method, path, origin, key, deviceId) = (ctx.Connection.LocalPort, ctx.Request.IsHttps, ctx.Request.Method,
@@ -47,6 +49,29 @@ internal static class BridgeApi
             await StreamAsync(ctx, cfg, bridge, StillAuthorized, life.ApplicationStopping);
             return Results.Empty;
         });
+    }
+
+    internal static async Task<IResult> PostBatteryAsync(HttpContext ctx, Func<bool> authorized)
+    {
+        var id = DeviceId(ctx.Request.Headers["X-PhoneBox-Device"]);
+        if (id is null || !authorized()) return Results.StatusCode(403);
+        var (body, error) = await ReadJson<JsonElement>(ctx.Request, 256, root => root.Clone());
+        if (error is not null) return BodyError(error);
+        if (body.ValueKind != JsonValueKind.Object || !body.TryGetProperty("sequence", out var order)
+            || order.ValueKind != JsonValueKind.Number || !order.TryGetInt64(out var sequence) || sequence <= 0)
+            return BodyError("invalid battery report");
+        DeviceBattery? reading = null;
+        if (!body.TryGetProperty("clear", out var clear) || clear.ValueKind != JsonValueKind.True)
+        {
+            if (!body.TryGetProperty("level", out var value) || value.ValueKind != JsonValueKind.Number
+                || !value.TryGetInt32(out var level) || level is < 0 or > 100
+                || !body.TryGetProperty("charging", out var charging)
+                || charging.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                return BodyError("invalid battery report");
+            reading = new(PhoneRegistry.ModelFor(id), level, "phone", charging.GetBoolean());
+        }
+        return PhoneRegistry.Batteries.Report(id, reading, sequence, () => !ctx.RequestAborted.IsCancellationRequested && authorized())
+            ? Results.Ok() : Results.StatusCode(403);
     }
 
     public static async Task<IResult> PostNotificationAsync(HttpContext ctx, NotificationBridge? bridge, Func<bool> authorized)

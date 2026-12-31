@@ -25,6 +25,7 @@ import android.os.Bundle
 import android.os.Build
 import android.os.VibrationEffect
 import android.provider.AlarmClock
+import android.provider.Settings
 import android.os.Vibrator
 import android.text.format.DateFormat
 import android.util.Log
@@ -40,6 +41,7 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import android.window.OnBackInvokedDispatcher
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -82,6 +84,7 @@ class MainActivity : Activity(), SensorEventListener {
         val panelAccessibility: Int,
     )
     private var fullscreenView: FullscreenView? = null
+    private var orientationMode: String? = null
     private val panelLanguageTag = Regex("auto|[a-z]{2}(-[A-Za-z]{2,4})?")
     // owner (GitHub's user and organization names) / repository
     private val gitHubRepo = Regex("[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}")
@@ -453,6 +456,7 @@ class MainActivity : Activity(), SensorEventListener {
                 val now = standbyPluggedFrom(intent)
                 if (now == standbyPlugged) return
                 standbyPlugged = now
+                BridgeBatteryJob.refresh(this@MainActivity)
                 Log.i("PhoneBox", "power standby: USB charge -> $now")
                 standbyHandler.removeCallbacks(standbyTick)
                 standbyHandler.post(standbyTick)     // an edge is worth an immediate look, either way round
@@ -678,6 +682,7 @@ class MainActivity : Activity(), SensorEventListener {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleBackGesture()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         decideGraphics() // before the WebView is made: it is drawn in software from its first frame
         link = AgentLink(this) { standbyHandler.post { updateStandbyMode() } }
@@ -1270,6 +1275,17 @@ class MainActivity : Activity(), SensorEventListener {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display?.rotation ?: Surface.ROTATION_0
         else @Suppress("DEPRECATION") windowManager.defaultDisplay.rotation
 
+    /**
+     * Android 16 no longer calls [onBackPressed] in an app that targets it: Back would leave the panel. It asks this
+     * callback instead. Android 13 to 15 ignore the callback unless the manifest opts in, and still call [onBackPressed].
+     */
+    private fun handleBackGesture() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return
+        onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {
+            @Suppress("DEPRECATION") onBackPressed()
+        }
+    }
+
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (dismissFullscreenView()) return
@@ -1464,6 +1480,7 @@ class MainActivity : Activity(), SensorEventListener {
         startChecks()
         link.trackpadSocket.resume()
         ClipboardService.sync(applicationContext) // Phone bridge: starts, stops or reconnects it to match the switch
+        BridgeBatteryJob.restore(applicationContext)
         if (!hasWeb) return
         resumed = true
         panelInFront = true
@@ -1471,6 +1488,7 @@ class MainActivity : Activity(), SensorEventListener {
         if (pinOnResume && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) pinAgain()
         standbyHandler.removeCallbacks(headsetCheck) // the page has the link again (syncBluetoothMic)
         AppUpdate.onPanelResumed() // back from the installer's dialog (#1274)
+        orientationMode?.let(::applyOrientation)
         if (standbyMode != "off") {
             standbyHandler.removeCallbacks(standbyTick)
             standbyHandler.post(standbyTick)
@@ -2213,7 +2231,7 @@ class MainActivity : Activity(), SensorEventListener {
             runOnUiThread { startActivity(Intent(this@MainActivity, BridgeActivity::class.java)) }
         }
 
-        /** The panel's overview button on Windows, Linux or offline: opens only the phone's own music setting. */
+        /** On Windows, Linux or offline, leave out the Mac-only clipboard and notifications controls. */
         @JavascriptInterface
         fun openPhoneMedia(key: String) {
             if (!ok(key)) return
@@ -2221,6 +2239,15 @@ class MainActivity : Activity(), SensorEventListener {
                 startActivity(Intent(this@MainActivity, BridgeActivity::class.java)
                     .putExtra(BridgeActivity.EXTRA_MEDIA_ONLY, true))
             }
+        }
+
+        private fun launchPanelLink(intent: Intent): Boolean {
+            runOnUiThread {
+                try { startActivity(intent) }
+                catch (_: android.content.ActivityNotFoundException) { }
+                catch (_: SecurityException) { } // Screen pinning can prevent leaving the panel.
+            }
+            return true
         }
 
         /**
@@ -2233,11 +2260,15 @@ class MainActivity : Activity(), SensorEventListener {
             if (!ok(key) || number <= 0 || !gitHubRepo.matches(repo) || repo.endsWith("/.") || repo.endsWith("/..")) return false
             val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/$repo/pull/$number"))
                 .addCategory(Intent.CATEGORY_BROWSABLE)
-            runOnUiThread {
-                // with screen pinning on, Android itself refuses to leave the panel; nothing to open is no error either
-                try { startActivity(intent) } catch (_: android.content.ActivityNotFoundException) { }
-            }
-            return true
+            return launchPanelLink(intent)
+        }
+
+        @JavascriptInterface
+        fun openYouTubeVideo(key: String, videoId: String): Boolean {
+            if (!ok(key) || !Regex("[A-Za-z0-9_-]{11}").matches(videoId)) return false
+            val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.youtube.com/watch?v=$videoId"))
+                .addCategory(Intent.CATEGORY_BROWSABLE)
+            return launchPanelLink(intent)
         }
 
         @JavascriptInterface
@@ -2248,10 +2279,7 @@ class MainActivity : Activity(), SensorEventListener {
             if (port != null && port !in 1..65535) return false
             val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://$host/$repo/pull/$number"))
                 .addCategory(Intent.CATEGORY_BROWSABLE)
-            runOnUiThread {
-                try { startActivity(intent) } catch (_: android.content.ActivityNotFoundException) { }
-            }
-            return true
+            return launchPanelLink(intent)
         }
 
         /**
@@ -2366,21 +2394,15 @@ class MainActivity : Activity(), SensorEventListener {
         fun wakePc(key: String, id: String): Boolean = ok(key) && link.wake(id)
 
         /**
-         * "landscape" (default), "portrait" or "auto" (follow the phone). The USER_ variants turn with the sensor only
-         * while the phone's own auto-rotate is on: a phone with rotation locked keeps its lock, and the setting is
-         * left as the owner set it (#1966).
+         * "landscape" (default), "portrait" or "auto" (follow the phone). When the phone's own auto-rotate is off,
+         * use fixed PORTRAIT / LANDSCAPE / UNSPECIFIED rather than the USER_* variants: some older OEM builds (such
+         * as Samsung Android 5.1) treat USER_* orientation requests as a reason to flip accelerometer_rotation back
+         * on (#1966, #2807).
          */
         @JavascriptInterface
         fun setOrientation(key: String, mode: String) {
             if (!ok(key)) return
-            runOnUiThread {
-                val want = when (mode) {
-                    "portrait" -> ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
-                    "auto" -> ActivityInfo.SCREEN_ORIENTATION_FULL_USER
-                    else -> ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
-                }
-                if (requestedOrientation != want) requestedOrientation = want
-            }
+            runOnUiThread { applyOrientation(mode) }
         }
 
         /** Open an app's call screen when it rings while the panel is in front (Settings › Kiosk, #2112). */
@@ -2649,9 +2671,29 @@ class MainActivity : Activity(), SensorEventListener {
          */
         @JavascriptInterface
         fun updateApp(key: String) { if (ok(key)) runOnUiThread { if (!destroyed) appUpdateLazy.value.start() } }
+
+        /** Google Play updates this app: the panel leaves out its notice about a newer app. */
+        @JavascriptInterface
+        fun fromPlay(key: String): Boolean = ok(key) && BuildConfig.FROM_PLAY
+    }
+
+    internal fun applyOrientation(mode: String) {
+        orientationMode = mode
+        val autoRotate = try {
+            Settings.System.getInt(contentResolver, Settings.System.ACCELEROMETER_ROTATION, 0) != 0
+        } catch (_: Throwable) {
+            false
+        }
+        val want = orientationFor(mode, autoRotate)
+        if (requestedOrientation != want) requestedOrientation = want
     }
 
     companion object {
+        internal fun orientationFor(mode: String, autoRotate: Boolean): Int = when (mode) {
+            "portrait" -> if (autoRotate) ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            "auto" -> if (autoRotate) ActivityInfo.SCREEN_ORIENTATION_FULL_USER else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            else -> if (autoRotate) ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        }
         /** The panel is in front (resumed): an app's call screen may be opened over it ([CallScreen]). */
         @Volatile @JvmStatic var panelInFront = false
         private const val ASSET_HOST = "appassets.androidplatform.net"

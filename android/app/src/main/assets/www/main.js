@@ -5,6 +5,10 @@ import { designGrid, gridForViewport, hasUprightLayout, landscapePlace, placeWid
 import { W, widgetDef, typeClass } from './registry.js';
 import './appearance.js';
 import { depthMotion } from './theme-depth.js';
+import { setLiquidGlassMotion } from './theme-liquid-glass.js';
+import { TILES_ACCENT, sunIsUp, tileInk, tilesPalette, wearPalette } from './theme-engine.js';
+import { setLiquidGlassScene } from './liquid-glass-scene.js';
+import { lensOn, plan as planLens, setLiquidGlassLens } from './liquid-glass-lens.js';
 import { refreshAccess, startBrowserPanel } from './browser.js';
 import { cardEditActive, cardEditCheck, cardEditRebuilt, exitCardEdit, startCardEdit } from './card-edit.js';
 import './tones.js';
@@ -105,8 +109,8 @@ export const $ = (id) => document.getElementById(id);
 // The native bridge (window.Android) is in every frame, sandboxed widgets included, so each call carries a key that only
 // the panel's own frames receive (MainActivity.bridgeKey). This wrapper adds it.
 const BRIDGE = ['weatherLocation', 'hermesNotice', 'battery', 'buzz', 'buzzAtStrength', 'haptic', 'is24Hour', 'pcs', 'connectionSettings', 'selectPc', 'forgetPc', 'setPcLook', 'setBrightness', 'setHomeScreen', 'setCallScreen', 'setOrientation',
-  'setPinned', 'setVolumeKeys', 'graphics', 'setGraphics', 'setStandby', 'setHostLocked', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'setBluetoothMic', 'trackpad', 'trackpadDrop', 'screenVideo', 'screenVideoPlace', 'screenVideoStop', 'clipboardText', 'setClipboardText', 'postClipboard', 'canWake', 'wakePc', 'openBridge', 'openPhoneMedia', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneMediaPlayers', 'phoneMediaPlayerIcon', 'selectPhoneMediaPlayer', 'openPhoneMediaPlayer', 'setPhoneMediaPlayerOrder', 'phoneQueue', 'phoneQueuePlay', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest', 'openGitHubPullRequestHost', 'nextAlarm', 'openAlarms', 'setTorch',
-  'phoneApps', 'appInfo', 'appBadges', 'launchApp', 'updateApp', 'postHaVoice', 'cancelHaVoice', 'postOpencodeChat', 'cancelOpencodeChat', 'speakHaVoice', 'speakNotification', 'stopHaVoice', 'systemTheme', 'pluginRecovery', 'canMinimize', 'minimizePanel', 'watchOtherPcs'];
+  'setPinned', 'setVolumeKeys', 'graphics', 'setGraphics', 'setStandby', 'setHostLocked', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'setBluetoothMic', 'trackpad', 'trackpadDrop', 'screenVideo', 'screenVideoPlace', 'screenVideoStop', 'clipboardText', 'setClipboardText', 'postClipboard', 'canWake', 'wakePc', 'openBridge', 'openPhoneMedia', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneMediaPlayers', 'phoneMediaPlayerIcon', 'selectPhoneMediaPlayer', 'openPhoneMediaPlayer', 'setPhoneMediaPlayerOrder', 'phoneQueue', 'phoneQueuePlay', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest', 'openGitHubPullRequestHost', 'openYouTubeVideo', 'nextAlarm', 'openAlarms', 'setTorch',
+  'phoneApps', 'appInfo', 'appBadges', 'launchApp', 'updateApp', 'fromPlay', 'postHaVoice', 'cancelHaVoice', 'postOpencodeChat', 'cancelOpencodeChat', 'speakHaVoice', 'speakNotification', 'stopHaVoice', 'systemTheme', 'pluginRecovery', 'canMinimize', 'minimizePanel', 'watchOtherPcs'];
 export const bridge = typeof Android === 'undefined' ? null : Object.fromEntries(BRIDGE.filter((m) => typeof Android[m] === 'function')
   .map((m) => [m, (...args) => Android[m](window.__phoneboxKey || '', ...args)]));
 // Live preview inside the agent's layout editor: the layout comes from the editor (unsaved), not from the agent.
@@ -364,6 +368,23 @@ export async function safeFetch(url, opts = {}) {
       });
     }
     throw e;
+  }
+}
+
+// The open-on-pc endpoints answer 400 with the reason in the body; surface that text instead of a generic toast.
+export async function openOnPc(path, timeout = 5000) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeout);
+  try {
+    const r = await fetch(API + path, { method: 'POST', cache: 'no-store', signal: ctl.signal,
+      headers: { ...PANEL_HEADERS, 'X-PhoneBox-Timeout': String(timeout) } });
+    if (!r.ok) {
+      // the deadline must still be active while the refusal's body settles, or a stalled body hangs the call
+      const j = await r.json().catch(() => ({}));
+      throw new Error(j.error || 'HTTP ' + r.status);
+    }
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -1456,6 +1477,10 @@ let unitShown = ''; // the unit the widgets last drew: a settings change redraws
 // the model is part of the key: another model is another forecast, fetched now rather than in up to 14 minutes
 let phonePlace = null, phoneForecast = null;
 export const weatherCity = () => phonePlace?.city || cfg.weather?.city || '';
+export const radarLocation = () => {
+  const place = phonePlace || readPhonePlace() || cfg.weather || DEFAULT_CFG.weather;
+  return { lat: Number(place.lat), lon: Number(place.lon), city: place.city || cfg.weather?.city || '' };
+};
 function readPhonePlace() {
   try {
     const p = JSON.parse(bridge?.weatherLocation?.() || 'null');
@@ -1655,10 +1680,11 @@ export function renderStatus(el, o = {}) {
   const waiting = (D.work?.sessions || []).filter((s) => s.status === 'waiting').length;
   if (waiting) kids.push(h('span', 'sep', '·'), h('span', 'smini', t('status.waitingCount', { n: waiting })));
   const u = D.state?.update;
-  // u.app follows whichever phone spoke to the agent last: this phone decides by its own version where it can tell
-  let mine = '';
-  try { mine = bridge?.version?.() || ''; } catch (_) {}
-  const appOld = u ? (mine ? olderVersion(mine, u.latest) : !!u.app) : false;
+  // u.app is true while any phone here has an older app: this phone decides by its own version where it can tell
+  let mine = '', play = false;
+  try { mine = bridge?.version?.() || ''; play = !!bridge?.fromPlay?.(); } catch (_) {}
+  // Google Play updates its own app, and may have a release later than GitHub: no notice for that one
+  const appOld = u && !play ? (mine ? olderVersion(mine, u.latest) : !!u.app) : false;
   if (u && (appOld || u.agent)) {
     // a phone not on USB (its port may only charge) gets the app from the agent itself when tapped (#1274), when the agent
     // can hand it over (u.wifiApk: a release with SHA256SUMS, and an agent that has the path); otherwise it still says to
@@ -1736,6 +1762,7 @@ export function keyButton(s, { cover = false, label = true, mark = null } = {}) 
   const glyph = keyGlyph(s);
   const icon = h('span', 'k-icon', glyph);
   const b = h('button', 'key' + (isTile(glyph) ? ' k-tile' : '') + (s.toggle ? ' toggle' : '') + (s.cycle ? ' cycle' : '') + (label ? '' : ' k-nolabel'), icon, h('span', 'k-label', s.label));
+  dressKey(b, s);
   // The agent accepts a blank label, and a filled key hides its icon, so the id keeps the button named when no text
   // is shown; visible text names it otherwise.
   const name = String(s.label || '').trim();
@@ -1751,8 +1778,8 @@ export function keyButton(s, { cover = false, label = true, mark = null } = {}) 
   if (isFolder(s)) { // a tap opens it, and holding it does nothing
     b.setAttribute('aria-haspopup', 'dialog');
     holdToRun(b, () => { haptic(); openFolder(s, b); }, () => {});
-  } else if (s.subPage) holdToRun(b, tap, () => { haptic(); open(); });
-  else if (s.hold) holdToRun(b, tap, () => runShortcut(mark || b, s.id, true));
+  } else if (s.subPage) { b.prepend(h('span', 'k-hold')); holdToRun(b, tap, () => { haptic(); open(); }); }
+  else if (s.hold) { b.prepend(h('span', 'k-hold')); holdToRun(b, tap, () => runShortcut(mark || b, s.id, true)); }
   else b.addEventListener('click', tap);
   // Only an upload fills the key: a program's own icon is 32 px on Windows, 64 px on macOS, and on Linux whatever logo
   // the icon theme has, none of them a picture the user chose for the button. The agent says which is which, since the
@@ -1762,17 +1789,24 @@ export function keyButton(s, { cover = false, label = true, mark = null } = {}) 
   return b;
 }
 
+/** What the Tiles theme needs to know of a key: its colour as an icon colour, and whether it has an icon at all. */
+function dressKey(b, s) {
+  b.classList.toggle('k-noicon', !s.icon && s.iconRev == null && !isFolder(s));
+  if (tilesWorn) b.style.setProperty('--k-ink', tileInk(s.color, tilesWorn)); else b.style.removeProperty('--k-ink');
+}
+
 const HOLD_MS = 500, HOLD_SLOP = 12;
 /** A key with a long press: a tap runs `tap`, holding it for half a second runs `hold` instead (and the tap that ends
  *  the hold does nothing). Moving the finger more than a few pixels turns it into a scroll, not a hold.
  *  Only the pointer that started the press counts (a second finger, or a mouse's right button, never starts or ends one). */
 function holdToRun(b, tap, hold) {
   let timer = 0, held = false, owner = null, x0 = 0, y0 = 0;
-  const cancel = () => { clearTimeout(timer); timer = 0; };
+  const cancel = () => { clearTimeout(timer); timer = 0; b.classList.remove('holding'); };
   b.addEventListener('pointerdown', (e) => {
     if (owner !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
     owner = e.pointerId; held = false; x0 = e.clientX; y0 = e.clientY; cancel();
-    timer = setTimeout(() => { timer = 0; held = true; hold(); }, HOLD_MS);
+    b.classList.add('holding'); // the Tiles theme fills the key while it is held
+    timer = setTimeout(() => { cancel(); held = true; hold(); }, HOLD_MS);
   });
   b.addEventListener('pointermove', (e) => { if (timer && e.pointerId === owner && Math.hypot(e.clientX - x0, e.clientY - y0) > HOLD_SLOP) cancel(); });
   // the press is over when its own pointer lifts or is taken over (a scroll); `held` stays set until the click that follows
@@ -1795,6 +1829,7 @@ export function setKeyFace(b, s, cover = false) {
   b.classList.toggle('k-tile', isTile(glyph));
   icon.replaceChildren(glyph);
   b.querySelector('.k-label').textContent = s.label;
+  dressKey(b, s);
   // a key that had no visible name is named by its id; the name follows the face
   if (b.hasAttribute('aria-label')) b.setAttribute('aria-label', String(s.label || '').trim() || s.id);
   if (s.iconRev != null) applyShortcutIcon(b, icon, s.id, s.iconRev, cover && s.iconUpload === true, s.iconUpload === true);
@@ -3147,7 +3182,8 @@ export function renderApproval() {
     stopAlwaysCountdown();
     return;
   }
-  if (approvalShown !== a.id) {
+  const next = approvalShown !== a.id;
+  if (next) {
     approvalShown = a.id;
     // a high-risk card opens with the full command on screen: the
     // truncated text is exactly where a dangerous tail would hide
@@ -3235,6 +3271,7 @@ export function renderApproval() {
     ? detail.split('\n').slice(0, 6).join('\n').slice(0, CLAMP_CHARS) + '…' : detail;
   $('apDetail').textContent = shown;
   $('apDetail').hidden = !a.detail;
+  box.classList.toggle('with-detail', !!a.detail); // a long description leaves the command its room
   const toggle = $('apDetailToggle');
   toggle.hidden = !longDetail;
   if (!toggle.hidden) toggle.textContent = detailExpanded ? t('panel.showLess') : t('panel.showMore');
@@ -3243,6 +3280,8 @@ export function renderApproval() {
   $('apPattern').textContent = pattern;
   $('apPattern').hidden = !pattern;
   box.hidden = false;
+  // where the card before was scrolled to is not this one's place (after the box shows: a hidden one ignores it)
+  if (next) $('apDesc').scrollTop = $('apDetail').scrollTop = 0;
   fitApproval();
   requestAnimationFrame(fitApproval); // the panel's own layout (docked bars) settles a frame later
   tickApproval();
@@ -3253,7 +3292,7 @@ export function renderApproval() {
 // shows the whole card. 100 % removes the variable.
 let approvalScale = 1;
 function fitApproval() {
-  const box = $('approval'), card = box.querySelector('.ap-card'), detail = $('apDetail');
+  const box = $('approval'), card = box.querySelector('.ap-card');
   let s = approvalScale;
   const set = () => (s === 1 ? box.style.removeProperty('--approval-scale') : box.style.setProperty('--approval-scale', String(s)));
   set();
@@ -3273,14 +3312,15 @@ function fitApproval() {
       return r && (r.top < c.top - 1 || r.bottom > c.bottom + 1 || r.left < left - 1 || r.right > right + 1);
     });
   };
-  // the command keeps two whole lines inside its padding, or all of it when it is shorter: a one-line question shows whole
-  const detailCut = () => {
-    if (detail.hidden || detail.scrollHeight <= detail.clientHeight + 1) return false;
-    const cs = getComputedStyle(detail);
+  // the command and the description each keep two whole lines inside their padding, or all of it when shorter: a one-line
+  // question shows whole
+  const cut = (el) => {
+    if (el.hidden || el.scrollHeight <= el.clientHeight + 1) return false;
+    const cs = getComputedStyle(el);
     const line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.45;
-    return detail.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) + 1 < line * 2;
+    return el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) + 1 < line * 2;
   };
-  const cramped = () => card.scrollHeight > card.clientHeight + 1 || choicesCut() || footOut() || detailCut();
+  const cramped = () => card.scrollHeight > card.clientHeight + 1 || choicesCut() || footOut() || cut($('apDetail')) || cut($('apDesc'));
   while (s > 1 && cramped()) { s = Math.max(1, Math.round(s * 10 - 1) / 10); set(); }
 }
 window.addEventListener('resize', fitApproval);
@@ -3722,6 +3762,7 @@ function updateWidgets(next, viewport, designed, theme) {
   mounted = mounted.filter((m) => kept.has(m));
   for (const m of gone) {
     try { m.inst.destroy?.(); } catch (_) {}
+    gliding.delete(m.ctx.box);
     m.ctx.box.remove();
   }
   plan.forEach(({ layout, want, touched }, pi) => {
@@ -3768,7 +3809,61 @@ function takeInLater() {
   }, 1500);
 }
 
-export function buildLayout() {
+// A card with a new place in a new layout glides there from its old one, so a change made on the computer can be followed
+// with the eye. Only on the page on screen, and only the cards that moved. A new size is there at once: a card scaled on its
+// way would give widgets that measure themselves with getBoundingClientRect (the clock, the lyrics) the wrong size.
+const GLIDE = { duration: 420, easing: 'cubic-bezier(.16, 1, .3, 1)' };
+let glideScreen = '';
+const gliding = new Map(); // card -> its running glide
+const placeOf = (box) => [box.offsetLeft, box.offsetTop]; // in the grid, whatever the page's scroll
+const cardsOn = (i) => (grids[i] ? [...grids[i].children].filter((box) => box.dataset.wid) : []);
+
+/** Where a card is on screen: on its way when it is still gliding (offsets leave a transform out). */
+function seenAt(box) {
+  const [x, y] = placeOf(box);
+  if (!gliding.has(box)) return [x, y];
+  const m = new DOMMatrix(getComputedStyle(box).transform);
+  return [x + m.e, y + m.f];
+}
+
+/** The cards of the page on screen before a new layout. Read before anything of the new one, its rows and columns
+ *  included, is on the page. Null after a rotation or another screen size. */
+function cardPlaces() {
+  const screen = `${window.innerWidth}x${window.innerHeight}`, same = screen === glideScreen;
+  glideScreen = screen;
+  if (!same) return null;
+  return { page: pages[curPage]?.id, at: new Map(cardsOn(curPage).map((box) => [box.dataset.wid, { box, layout: placeOf(box), seen: seenAt(box) }])) };
+}
+
+// not with less motion asked for or on e-ink (the new settings: applyDisplay comes later), and not in Liquid Glass: its
+// lens is drawn once from where the cards stand
+const noGlides = () => document.hidden || scrollBehavior() === 'auto' || cfg.display?.eInk === true || lensOn();
+const stopGlides = () => { for (const g of [...gliding.values()]) g.cancel(); };
+
+function glideCards(before) {
+  if (!before || noGlides() || pages[curPage]?.id !== before.page) { stopGlides(); return; }
+  // all places first, then the animations: reading in between would lay the page out again for every card
+  const moves = cardsOn(curPage).map((box) => [box, before.at.get(box.dataset.wid), placeOf(box)]);
+  const glides = [];
+  for (const [box, was, to] of moves) {
+    if (!was || !box.offsetWidth) continue; // new, or hidden
+    if (was.box === box && was.layout.every((v, i) => v === to[i])) continue; // it stays, or is on its way there already
+    gliding.get(box)?.cancel(); // also when it is back where it is seen now
+    const [x, y] = was.seen;
+    if (x === to[0] && y === to[1]) continue;
+    const g = box.animate([{ transform: `translate(${x - to[0]}px, ${y - to[1]}px)` }, { transform: 'none' }], GLIDE);
+    gliding.set(box, g);
+    g.onfinish = g.oncancel = () => { if (gliding.get(box) === g) gliding.delete(box); };
+    glides.push(g);
+  }
+  // the first frame of a new layout takes a slow phone 150 ms, most of the way: the cards wait at their old places for it
+  for (const g of glides) g.pause();
+  if (glides.length) requestAnimationFrame(() => requestAnimationFrame(() => { for (const g of glides) if (g.playState === 'paused') g.play(); }));
+}
+
+/** still: the first settings of a computer, which replace the cached ones, put the cards in place without gliding. */
+export function buildLayout(still = false) {
+  const places = cardPlaces(), before = still ? null : places;
   const theme = applyTheme();
   const enabled = (cfg.pages || []).filter((p) => p.enabled !== false && Array.isArray(p.widgets));
   const ordered = orderPages(enabled.length ? enabled : FALLBACK_PAGES);
@@ -3785,13 +3880,13 @@ export function buildLayout() {
   // WorkBuddy switches that decide whether the sessions widget builds its light.
   const frame = JSON.stringify([next.map((p) => ({ ...p, widgets: null })), cfg.display?.theme, cfg.homeAssistant?.url, cfg.display?.showSeconds, cfg.display?.hour12, h12, cfg.display?.appearance, cfg.display?.pageEdgesCutout === true, cfg.workBuddy?.sessions, cfg.workBuddy?.showProgress, cfg.plugins, viewport.cols, viewport.rows, designed.cols, designed.rows, portrait, I18n?.getLang()]);
   const key = frame + JSON.stringify([next.map((p) => p.widgets), cfg.shortcuts]);
-  if (key === layoutKey) { repaintWidgets(theme); cardEditCheck(); return; }
+  if (key === layoutKey) { if (!places || noGlides()) stopGlides(); repaintWidgets(theme); cardEditCheck(); return; }
   const sameFrame = !!layoutKey && frame === frameKey;
   layoutKey = key;
   frameKey = frame;
   if (sameFrame && !cardEditActive()) {
     try {
-      if (updateWidgets(next, viewport, designed, theme)) return;
+      if (updateWidgets(next, viewport, designed, theme)) { glideCards(before); return; }
     } catch (e) { console.warn('layout', e); } // half done: everything is built again below
   }
   paintedTheme = paintOf(theme);
@@ -3806,6 +3901,7 @@ export function buildLayout() {
   parkedFullscreenFrames.clear();
   closeSheet();
   pager.replaceChildren();
+  gliding.clear();
   grids = [];
   ringShift = 0; // the new pages start in their own order
   // the old layout's backgrounds are gone: release their pictures and stop their requests
@@ -3880,6 +3976,7 @@ export function buildLayout() {
   takeInLater();
   requestAnimationFrame(() => setActive(true));
   cardEditRebuilt();
+  glideCards(before);
 }
 
 export function activeSet() {
@@ -3947,8 +4044,19 @@ export const LIGHT_FRESH_MS = 10 * 60_000;
 export const isWorkBuddyApproval = (ap) => String(ap?.source ?? '').trim().toLowerCase() === 'workbuddy';
 
 /**
- * "red", "amber" or "green" for WorkBuddy's rows and its pending prompts; rows of any other tool are ignored. A session
- * whose feed went quiet reads red: silence is the one case the phone cannot judge, and it must never pass for calm.
+ * "needs-you", "red", "amber" or "green" for WorkBuddy's rows and its pending prompts; rows of any other tool are
+ * ignored. A session whose feed went quiet reads red: silence is the one case the phone cannot judge, and it must
+ * never pass for calm.
+ *
+ * The four states, strongest first: red (a row has failed, gone unknown, or its feed has gone quiet), needs-you (an
+ * unanswered WorkBuddy approval is waiting on the phone — the one thing that keeps the work from going on), amber
+ * (work in motion, or a turn that just ended), green (nothing to do). A row that is both failed and waiting for an
+ * answer reads red: a failure that is hidden behind a prompt is a failure that stops being fixed, while a prompt
+ * behind a failure still shows up in the row's own badge.
+ *
+ * Only WorkBuddy's own approval prompts count as needs-you. A long build or tool call that is merely quiet is not
+ * one: `waitingFor` is filled by other tools and by the agent's own silences, so it is deliberately not consulted
+ * here — a chat that has been silent for ninety seconds is not a chat that needs the phone.
  * @param sessions the rows of the latest "work" frame
  * @param pending how many WorkBuddy approval prompts are waiting, not the size of the whole approval list
  * @param now the computer's clock, as `agentClock()` gives it (a status time is on that clock, not the phone's)
@@ -3957,6 +4065,7 @@ export function lightOf(sessions, pending = 0, now = agentClock()) {
   let amber = false;
   for (const s of sessions || []) {
     if (s.tool !== 'workbuddy') continue;
+    // Failure wins over needs-you: see the priority in the doc comment above.
     if (s.status === 'waiting' || s.status === 'failed' || s.outcome === 'failed') return 'red';
     // a feed that stopped: the row's own badge says why, the dot says it needs looking at
     if (s.status === 'unknown') return 'red';
@@ -3976,8 +4085,9 @@ export function lightOf(sessions, pending = 0, now = agentClock()) {
     }
   }
   // An unanswered prompt is the one thing that keeps the work from going on: a WorkBuddy chat sitting on a question is
-  // exactly what this dot exists to say, and the row itself still reads `busy` while it waits.
-  if (pending > 0) return 'red';
+  // exactly what this dot exists to say, and the row itself still reads `busy` while it waits. Only the caller's count
+  // of WorkBuddy approvals counts — a Claude prompt must not paint this dot for a chat that is not on it.
+  if (pending > 0) return 'needs-you';
   return amber ? 'amber' : 'green';
 }
 
@@ -4209,10 +4319,10 @@ export function buildDots() {
   });
   // each dot is a finger-sized button that goes to its page; the dot itself stays the small <i> inside
   const dot = (p, i) => {
-    const b = h('button', 'dot', h('i'), p.icon ? h('span', 'dot-ic', rich(p.icon)) : null, h('span', 'dot-nm', p.title || `${i + 1}`));
+    const b = h('button', 'dot', h('i'), p.icon ? h('span', 'dot-ic', rich(p.icon)) : null, h('span', 'dot-nm', shownPageTitle(p) || `${i + 1}`));
     b.type = 'button';
     b.dataset.i = i;
-    b.pbName = `${i + 1} · ${`${p.icon || ''} ${p.title || ''}`.trim()}`;
+    b.pbName = `${i + 1} · ${`${p.icon || ''} ${shownPageTitle(p)}`.trim()}`;
     b.setAttribute('aria-label', b.pbName);
     return b;
   };
@@ -4282,6 +4392,7 @@ export function reflowPage(pi) {
     const a = area.get(m), x = swap ? m.ctx.cols - a.x - a.w : a.x;
     m.ctx.box.style.gridArea = `${a.y + 1} / ${x + 1} / span ${a.h} / span ${a.w}`;
   }
+  planLens(); // Liquid Glass draws the cards where they are
 }
 
 export function updateDots() {
@@ -4312,7 +4423,27 @@ export function frameSwipe(dir) {
 }
 /** The width of one page: the pager's, which a docked side page bar makes narrower than the window. */
 const pageWidth = () => pager.clientWidth || window.innerWidth;
+// Pages one below the other (display.pageDirection): the pager scrolls up and down, and everything that asks where it is
+// goes through these.
+let pagesVertical = false;
+/** The size of one page along the way the pages turn. */
+const pageSize = () => (pagesVertical ? pager.clientHeight || window.innerHeight : pageWidth());
+/** How far the pager is scrolled, in pages. */
+const pagerAt = () => (pagesVertical ? pager.scrollTop : pager.scrollLeft) / pageSize();
+function pagerJump(slot) {
+  if (pagesVertical) pager.scrollTop = slot * pageSize();
+  else pager.scrollLeft = slot * pageSize();
+}
+function applyPageDirection() {
+  const vertical = cfg.display?.pageDirection === 'vertical';
+  if (vertical === pagesVertical) return;
+  pagesVertical = vertical;
+  document.body.classList.toggle('pages-vertical', vertical);
+  pager.scrollLeft = pager.scrollTop = 0;
+  if (curPage >= 0 && subOpen < 0) pagerJump(slotOf(curPage)); // the page on screen stays on screen
+}
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+if (reducedMotion.addEventListener) reducedMotion.addEventListener('change', () => { if (reducedMotion.matches) stopGlides(); });
 export const scrollBehavior = () => eInk || reducedMotion.matches ? 'auto' : 'smooth';
 
 let subOpen = -1; // the sub page that covers the pager, or -1
@@ -4365,7 +4496,7 @@ function ringCenter(c = curPage) {
   ringShift = shift;
   [...pager.children].forEach((sec, i) => { sec.style.order = shift ? String(slotOf(i)) : ''; });
   pager.style.scrollSnapType = 'none'; // as in goPage(): a snap must not animate the jump
-  pager.scrollLeft = slotOf(c) * pageWidth();
+  pagerJump(slotOf(c));
   clearTimeout(snapTimer);
   snapTimer = setTimeout(() => (pager.style.scrollSnapType = ''), 120);
 }
@@ -4378,7 +4509,7 @@ export function ringSettle() {
   if (!ringOn() && !ringShift) return;
   ringTimer = setTimeout(() => {
     if (ringFingers > 0 || wrapping || subOpen >= 0) return;
-    const at = pager.scrollLeft / pageWidth();
+    const at = pagerAt();
     if (Math.abs(at - Math.round(at)) < 0.02) ringCenter(pageAt(Math.round(at)));
   }, 150);
 }
@@ -4423,7 +4554,7 @@ export function goPage(i, instant = false, raw = false, auto = false) {
     pager.classList.toggle('sub-open', sub);
     document.body.classList.toggle('on-sub-page', sub);
     [...pager.children].forEach((sec, n) => sec.classList.toggle('sub-on', n === subOpen));
-    pager.scrollLeft = sub ? 0 : slotOf(i) * pageWidth();
+    pagerJump(sub ? 0 : slotOf(i));
     onScroll();   // turns the page, and ringSettle() inside it re-centres the ring if the page sits in an end slot
     applyPageBar();
     clearTimeout(snapTimer);
@@ -4458,7 +4589,7 @@ export function goPage(i, instant = false, raw = false, auto = false) {
     whenDone(out, swap);
     return;
   }
-  if (!instant && scrollBehavior() === 'smooth') { cancelPageJump(); pager.scrollTo({ left: slotOf(i) * pageWidth(), behavior: 'smooth' }); return; }
+  if (!instant && scrollBehavior() === 'smooth') { cancelPageJump(); pager.scrollTo({ [pagesVertical ? 'top' : 'left']: slotOf(i) * pageSize(), behavior: 'smooth' }); return; }
   cancelPageJump();
   jump();
 }
@@ -4529,13 +4660,18 @@ let navTimer = 0;
 let lastAutoSwitch = 0;
 let lastNav = 0;              // last automatic switch (for the idle timer)
 const dsp = () => cfg.display || {};
-const pageLabel = (i) => { const p = pages[i]; return p ? `${p.icon || ''} ${p.title}`.trim() : ''; };
+// A template page's title is the panel's own, so tp() translates it into the interface language (p.titleFromTemplate);
+// a title the user typed stays exactly as typed, also when it happens to be a word of the catalog.
+const shownPageTitle = (p) => (p && p.titleFromTemplate ? tp(p.title || '') : p.title || '');
+const pageLabel = (i) => { const p = pages[i]; return p ? `${p.icon || ''} ${shownPageTitle(p)}`.trim() : ''; };
 
 export function requestPage(d) {
   if (PREVIEW) return;
   const rule = d.rule || null;
   // a rule stores a page id, and one like "2" is not the second page; everything else may also send a page number
   const byId = rule ? pages.findIndex((p) => p.id === d.page) : -1;
+  // the rule's page is switched off: it opens nothing, and not the page at that number (#1687)
+  if (rule && byId < 0 && (cfg.pages || []).some((p) => p.id === d.page)) return;
   const page = byId >= 0 ? byId : resolvePage(d.page);
   if (page < 0) return;
   if (rule) {
@@ -4588,7 +4724,7 @@ function softGo(i) {
     pager.classList.remove('fade');
     if (pagePaused && !pausedBefore) return; // paused during the fade: this automatic switch is dropped
     goPage(i, true, true);   // softGo's own fade is the transition here: land raw at its invisible boundary
-  }, document.body.dataset.theme === 'instrument' ? 180 : 320); // the length of #pager's fade in the theme's CSS
+  }, themeOf(document.body.dataset.theme).pagerFadeMs || 320); // the length of #pager's fade in the theme's CSS
 }
 
 function perform(req) {
@@ -4800,7 +4936,7 @@ function showPageName(i, hold = false) {
   clearTimeout(titleTimer);
   const p = pages[i];
   if (!p || pages.length < 2) { el.classList.remove('on'); return; }
-  el.replaceChildren(rich(`${p.icon || ''} ${p.title}`.trim()));
+  el.replaceChildren(rich(`${p.icon || ''} ${shownPageTitle(p)}`.trim()));
   el.classList.add('on');
   if (!hold) titleTimer = setTimeout(() => el.classList.remove('on'), 900);
 }
@@ -4819,13 +4955,14 @@ function closeDiscordMore() {
 
 export function onScroll() {
   ringSettle();
-  const p = subOpen >= 0 ? subOpen : Math.min(mainCount - 1, pageAt(Math.round(pager.scrollLeft / pageWidth())));
+  const p = subOpen >= 0 ? subOpen : Math.min(mainCount - 1, pageAt(Math.round(pagerAt())));
   if (p === curPage) return;
   const prev = curPage;
   // Pages stay mounted beside one another. Close fullscreen and release its video only when another page lands.
   if (prev >= 0) leaveFullscreenPage(pager.children[prev], pager.children[p]);
   closeDiscordMore();
   if (prev >= 0 && prev !== p) mirrorOpen = null; // LCD image retention counts from here
+  if (prev >= 0) stopGlides(); // nobody sees them any more
   curPage = p;
   // a smooth goPage() over several pages passes the ones between: they are still its move, until it lands or runs out
   const going = !!goingTo && Date.now() < goingTo.until;
@@ -4904,7 +5041,7 @@ export function openOverview() {
     // Tracks follow the same grid as the icons, even when the page layout was not rebuilt after a resize.
     map.style.gridTemplateColumns = `repeat(${g.cols}, 1fr)`;
     map.style.gridTemplateRows = `repeat(${g.rows}, 1fr)`;
-    const t = h('button', 'ov-tile' + (i === curPage ? ' on' : ''), map, h('div', 'ov-name', h('b', null, `${i + 1}`), rich(` ${p.icon || ''} ${p.title}`)));
+    const t = h('button', 'ov-tile' + (i === curPage ? ' on' : ''), map, h('div', 'ov-name', h('b', null, `${i + 1}`), rich(` ${p.icon || ''} ${shownPageTitle(p)}`)));
     t.addEventListener('click', (e) => { e.stopPropagation(); haptic(); closeOverview(); goPage(i, true); });
     return t;
   };
@@ -4913,16 +5050,16 @@ export function openOverview() {
   renderAodBtn();
   renderGraphicsBtn();
   renderAppVersion();
-  // the phone's own Phone bridge screen (clipboard sharing with a Mac): only inside the Android app, and only when the agent
-  // says it has a bridge (macOS). A Windows or Linux agent, or one from before the bridge, sends no such flag: no button.
+  // Only the full Mac bridge has clipboard and notification switches.
   const ob = $('ovBridge');
   ob.hidden = PREVIEW || !bridge?.openBridge || cfg.bridge?.supported !== true;
   ob.replaceChildren(icon('smartphone', 'm'), t('s.bridge.title'));
-  // the phone's own music setting works locally on Android without a Mac bridge: offer it on Windows, Linux and offline
+  // On Windows/Linux this opens the same native screen without the Mac-only clipboard and notification controls.
   const opm = $('ovPhoneMedia');
   if (opm) {
     opm.hidden = PREVIEW || !bridge?.openPhoneMedia || cfg.bridge?.supported === true;
-    opm.replaceChildren(icon('music-2', 'm'), t('panel.phoneMusic'));
+    const battery = cfg.bridge?.battery === true;
+    opm.replaceChildren(icon(battery ? 'smartphone' : 'music-2', 'm'), t(battery ? 's.bridge.title' : 'panel.phoneMusic'));
   }
   // the computer's address on this Wi-Fi: typed, or searched for (only inside the Android app)
   const oc = $('ovConn');
@@ -5223,21 +5360,31 @@ let swipeTracking = false;
 let swipeLastX = 0, swipeLastY = 0;
 
 /**
- * Whether a sideways swipe that starts on el turns the page, as the browser decides it from touch-action: the wrap at
+ * Whether a swipe that starts on el turns the page, as the browser decides it from touch-action: the wrap at
  * either end follows the same rule as an ordinary page turn. A button or a card turns the page; the page dots, a
- * slider or anything else that keeps sideways moves for itself does not (#487).
+ * slider or anything else that keeps sideways moves (up and down, with the pages below each other) for itself does not (#487).
  */
 function swipeTurnsPage(el) {
+  const pans = pagesVertical ? /pan-(y|up|down)/ : /pan-(x|left|right)/;
   for (let n = el; n && n !== pager; n = n.parentElement) {
     const ta = getComputedStyle(n).touchAction;
-    if (ta !== 'auto' && ta !== 'manipulation' && !/pan-(x|left|right)/.test(ta)) return false;
+    if (ta !== 'auto' && ta !== 'manipulation' && !pans.test(ta)) return false;
   }
   return true;
 }
 
+/** The list or text under el that scrolls up and down, up to its page. */
+function listUnder(el) {
+  for (let n = el; n && n !== pager; n = n.parentElement) {
+    if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)) return n;
+  }
+  return null;
+}
+
 /** Whether a sideways move that starts on el belongs to el (a slider, the volume bar, a list, the station carousel), not to the pager. */
 function swipeOwnedByTarget(el) {
-  return !!el.closest?.('input, textarea, select, [contenteditable], .s-list, .vb, .radio-carousel-track, .ac-dial') || !swipeTurnsPage(el);
+  if (pagesVertical) return !!el.closest?.('input, textarea, select, [contenteditable]') || !!listUnder(el) || !swipeTurnsPage(el);
+  return !!el.closest?.('input, textarea, select, [contenteditable], .s-list, .vb, .radio-carousel-track, .ac-dial, .gh-grid.scrolls') || !swipeTurnsPage(el);
 }
 
 /**
@@ -5250,10 +5397,10 @@ export function pageSwipe() {
   const mode = cfg.display?.pageSwipe;
   return mode === 'off' || mode === 'short' || mode === 'long' ? mode : 'normal';
 }
-/** The sideways travel (CSS px) the pan is held back for: none for "normal", about 3 mm or a sixth of the page. */
+/** The travel (CSS px) the pan is held back for: none for "normal", about 3 mm or a sixth of the page. */
 function swipeHoldPx() {
   const mode = pageSwipe();
-  return mode === 'short' ? Math.max(24, pageWidth() / 24) : mode === 'long' ? Math.max(64, pageWidth() / 6) : 0;
+  return mode === 'short' ? Math.max(24, pageSize() / 24) : mode === 'long' ? Math.max(64, pageSize() / 6) : 0;
 }
 /** The travel a quick swipe needs to wrap at either end: today's 40 px, or further when the pan is held back further. */
 function swipeMinPx() { return Math.max(40, swipeHoldPx()); }
@@ -5262,6 +5409,8 @@ function applyPageSwipe() { document.body.classList.toggle('no-page-swipe', !swi
 
 // The pan held back for "short" and "long": a finger that has not yet slid far enough sideways can't start the
 // native scroll, so a tap that slips stays on its page. Mostly up-and-down moves are let go at once, so lists scroll.
+/** [along, across] the way the pages turn. */
+const turnAxes = (dx, dy) => (pagesVertical ? [dy, dx] : [dx, dy]);
 let swipeHold = null; // { x, y, at, target, free, moved }
 pager.addEventListener('touchstart', (e) => {
   // only where a sideways slide would turn the page: sliders, dials and text fields keep their own moves
@@ -5271,8 +5420,7 @@ pager.addEventListener('touchstart', (e) => {
 pager.addEventListener('touchmove', (e) => {
   if (!swipeHold || swipeHold.free) return;
   if (e.touches.length !== 1 || !e.cancelable) { swipeHold.free = true; return; }
-  const dx = Math.abs(e.touches[0].clientX - swipeHold.x);
-  const dy = Math.abs(e.touches[0].clientY - swipeHold.y);
+  const [dx, dy] = turnAxes(Math.abs(e.touches[0].clientX - swipeHold.x), Math.abs(e.touches[0].clientY - swipeHold.y));
   if ((dy > 10 && dy > dx) || dx >= swipeHoldPx()) { swipeHold.free = true; return; }
   e.preventDefault();
   swipeHold.moved = true;
@@ -5298,7 +5446,7 @@ pager.addEventListener('touchend', (e) => {
   // the last touchmove can come well before the lift: a finger released far from where it came down is no tap
   const end = e.changedTouches?.[0];
   if (end) {
-    const dx = Math.abs(end.clientX - h.x), dy = Math.abs(end.clientY - h.y);
+    const [dx, dy] = turnAxes(Math.abs(end.clientX - h.x), Math.abs(end.clientY - h.y));
     if (dx >= swipeHoldPx() || (dy > 10 && dy > dx)) return;
   }
   const mine = slipTap = { target: h.target, seq: touchSeq };
@@ -5346,12 +5494,11 @@ pager.addEventListener('touchmove', (e) => {
   swipeLastX = e.touches[0].clientX; swipeLastY = e.touches[0].clientY;
 }, { passive: true });
 
-/** Wraps to the other end when a quick sideways swipe that began on the first or last page ended at (x, y). */
+/** Wraps to the other end when a quick swipe along the pages that began on the first or last page ended at (x, y). */
 function finishSwipe(x, y) {
   swipeTracking = false;
   if (mainCount < 2 || heldDrag()) return;
-  const dx = x - swipeStartX;
-  const dy = y - swipeStartY;
+  const [dx, dy] = turnAxes(x - swipeStartX, y - swipeStartY);
   const dt = Date.now() - swipeStartTime;
 
   if (swipeCanTurn() && dt < 700 && Math.abs(dx) >= swipeMinPx() && Math.abs(dx) > Math.abs(dy) * 1.3) {
@@ -5375,7 +5522,7 @@ function wrapTo(i, dir) {
   if (cfg.display?.vibratePageWrap === false) tapClick(); else haptic();
   if (scrollBehavior() === 'auto' || typeof pager.animate !== 'function') { goPage(i, true); return; }
   wrapping = true;
-  const at = (s) => `translateX(${s * 8}%)`;
+  const at = (s) => `translate${pagesVertical ? 'Y' : 'X'}(${s * 8}%)`;
   // forwards, so the old page stays out of view until the new one starts to come in
   const out = pager.animate([{ transform: 'none', opacity: 1 }, { transform: at(-dir), opacity: 0 }],
     { duration: 120, easing: 'ease-in', fill: 'forwards' });
@@ -5407,10 +5554,11 @@ pager.addEventListener('touchend', (e) => {
 
 // Some WebViews (a Galaxy M52 on Android 13, #651) hand a swipe at the first or last page to their own overscroll and
 // end it with a touchcancel instead of a touchend: the swipe is judged by where the finger was last seen.
-// A touch that began at the screen's very edge is left alone: Android's back gesture ends with a touchcancel too.
+// A touch that began at the screen's very edge is left alone: Android's own gestures end with a touchcancel too.
 pager.addEventListener('touchcancel', (e) => {
   if (!swipeTracking) return;
-  if (swipeStartX < 24 || swipeStartX > window.innerWidth - 24) { swipeTracking = false; return; }
+  const from = pagesVertical ? swipeStartY : swipeStartX, end = pagesVertical ? window.innerHeight : window.innerWidth;
+  if (from < 24 || from > end - 24) { swipeTracking = false; return; }
   // the cancelled touch's own last position when the event has it, else the last move seen
   const t = e.changedTouches?.length === 1 ? e.changedTouches[0] : null;
   if (t && Number.isFinite(t.clientX) && Number.isFinite(t.clientY)) finishSwipe(t.clientX, t.clientY);
@@ -5508,14 +5656,23 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.target?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]') || document.querySelector('.note-edit')) return;
+  if (e.defaultPrevented) return; // a widget used the key: the song's position bar seeks with the arrows
   if (e.key === 'ArrowRight') turnPage('next');
   else if (e.key === 'ArrowLeft') turnPage('prev');
+  else if (pagesVertical && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && !listUnder(e.target)) { e.preventDefault(); turnPage(e.key === 'ArrowDown' ? 'next' : 'prev'); }
   else if (e.key === 'o') ($('overview').hidden ? openOverview() : closeOverview());
 });
 // Mouse wheel over the panel turns one page, like the arrow keys (#966): one page per gesture, with ~300 ms of
 // quiet before the next step. Never over a widget that scrolls or uses the wheel itself (even at the end of its
 // scroll), never while editing or while an overlay (overview, a sheet, a prompt, details, an enlarged camera,
 // the night screen) is up.
+// With the pages below each other the browser would scroll the pager by itself as well, also from the end of a list.
+pager.addEventListener('wheel', (e) => {
+  if (!pagesVertical || e.ctrlKey) return;
+  const list = listUnder(e.target);
+  const room = list && (e.deltaY > 0 ? list.scrollTop + list.clientHeight < list.scrollHeight - 1 : list.scrollTop > 0);
+  if (!room && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) e.preventDefault();
+}, { passive: false });
 let wheelQuietUntil = 0, wheelTurned = false;
 const wheelOverScrollable = (el) => {
   if (el.closest?.('.radio-carousel-track')) return true;   // the one widget with its own wheel handler today
@@ -5560,7 +5717,7 @@ window.onAndroidBack = () => {
   else if (curPage !== homeIndex()) goPage(homeIndex(), true);
   else openOverview();
 };
-window.addEventListener('resize', () => {
+function handlePanelResize() {
   // the browser runs the resize steps before the fullscreen steps, so this can come before fullscreenchange
   rememberFullscreenWebFrame();
   if (document.fullscreenElement?.matches('iframe.html-frame') && fullscreenWebFrames.has(document.fullscreenElement)) {
@@ -5568,7 +5725,16 @@ window.addEventListener('resize', () => {
     return;
   }
   layoutResizedPanel();
-});
+}
+// Keep resize synchronous so paused clocks and scroll-coupled curPage stay accurate; Safari 15 can also
+// finish updating its viewport after the last rotation resize, so settle once more on orientationchange.
+let layoutOrientationWait = 0;
+function layoutAfterOrientationSettles() {
+  clearTimeout(layoutOrientationWait);
+  layoutOrientationWait = setTimeout(() => requestAnimationFrame(handlePanelResize), 120);
+}
+window.addEventListener('resize', handlePanelResize);
+window.addEventListener('orientationchange', layoutAfterOrientationSettles);
 
 let lastMoveTouch = 0;
 function noteMove() {
@@ -5858,6 +6024,7 @@ function nightBeforeBuild() { if ((aodOn || isNight(wallNow())) && Date.now() > 
 // Room light (lux) and proximity come from the Android shell. Brightness can follow the room, the night screen can
 // come on when the room goes dark, and a hand near the phone wakes the night screen.
 export let lux = null;
+export let roomLux = null; // the last reading without the phone's own flashlight
 export let darkSince = 0;
 export let darkRoom = false;
 export let lastBrightness = null;
@@ -5879,6 +6046,7 @@ export function applyBrightness(force = false) {
 window.onAndroidSensor = (kind, value) => {
   if (kind === 'light') {
     lux = +value;
+    if (!torchOn) roomLux = lux;
     // dark room: below 3 lux for 30 s; light again above 15 lux
     if (lux < 3) { darkSince = darkSince || Date.now(); } else darkSince = 0;
     // the flashlight's own light is not the room's: it must not end the dark room's night screen it lights
@@ -6034,6 +6202,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) undi
 const fireworks = newYearFireworks({ store, canShow: () => !PREVIEW && cfg.display?.newYearShow !== false && !nightOn && !eInk
   && !reducedMotion.matches && !idle() });
 
+let sunMinute = -1; // the Tiles theme by the sun is checked once a minute
 export function tick() {
   if (lastHour12 !== null && hour12() !== lastHour12) { buildLayout(); renderRulesBtn(); }
   const now = wallNow();
@@ -6053,6 +6222,7 @@ export function tick() {
     else { navQueue.push({ kind: 'home', at: Date.now(), priority: -1 }); pump(); }
   }
   applyBurnIn();
+  if (now.getMinutes() !== sunMinute) { sunMinute = now.getMinutes(); if (cfg.display?.themeMode === 'sun') systemThemeChanged(); }
   fireworks(now);
   document.body.classList.toggle('controls-top', cfg.display?.controlsTop === true && !controlsSide());
   applyPageBar();
@@ -6213,7 +6383,7 @@ function systemIsLight() {
 }
 // Repaints in place: the widgets keep their state, only the colours they hold are read again.
 let paintedTheme = null; // the palette the mounted widgets were drawn with
-const paintOf = (theme) => theme + (highContrast() ? ' high-contrast' : '');
+const paintOf = (theme) => theme + (highContrast() ? ' high-contrast' : '') + (theme === 'tiles' ? ' ' + Object.values(tilesWorn).join() : '');
 function repaintWidgets(theme) {
   if (paintOf(theme) === paintedTheme) return;
   paintedTheme = paintOf(theme);
@@ -6223,10 +6393,17 @@ function repaintWidgets(theme) {
     try { m.inst.theme?.(); } catch (e) { console.warn(m.ctx.w.type, e); }
     m.dirty = true; // pages out of view redraw when they come into view
   }
+  document.querySelectorAll('.key[data-id]').forEach((b) => { // their icon colours are fitted to the surface
+    const s = (cfg.shortcuts || []).find((x) => x.id === (b.dataset.face || b.dataset.id));
+    if (s) dressKey(b, s);
+  });
   setActive();
 }
 function systemThemeChanged() {
-  if (cfg.display?.theme !== 'system') return;
+  const tiles = cfg.display?.theme === 'tiles' && ['system', 'sun'].includes(cfg.display.themeMode);
+  if (cfg.display?.theme !== 'system' && !tiles) return;
+  if (tiles && tilesWorn && tilesLight() === !!tilesWorn.light) return;
+  if (tiles) { applyDisplay(); repaintWidgets('tiles'); return; }
   const before = document.body.dataset.theme, name = applyTheme();
   // the album art colours are fitted to the theme's text colour: work them out again for the new one
   if (name !== before) { tintBoundsOf = null; setAlbumArt(currentArtImg); }
@@ -6235,15 +6412,38 @@ function systemThemeChanged() {
 window.onAndroidTheme = systemThemeChanged;
 if (lightQuery?.addEventListener) lightQuery.addEventListener('change', systemThemeChanged);
 
+// The Tiles theme works all its colours out from the accent (theme-engine.js). They go on before the widgets are built,
+// which read them once; the readable shade is what the rest of the panel calls the accent.
+let tilesWorn = null;
+// The White theme's rules for light surfaces apply to light tiles too: <body> says white, <html> says tiles.
+function tilesLight() {
+  const mode = cfg.display?.themeMode;
+  if (mode === 'light') return true;
+  if (mode === 'system') return systemIsLight();
+  if (mode !== 'sun') return false;
+  const { lat, lon } = phonePlace || readPhonePlace() || cfg.weather || {}, hour = wallNow().getHours();
+  return Number.isFinite(lat) && Number.isFinite(lon) ? sunIsUp(clockNow(), lat, lon) : hour >= 7 && hour < 19;
+}
+function wearTiles(on) {
+  const own = cfg.display?.accent;
+  const picked = hexToRgb(own) && own.toLowerCase() !== '#2dd4bf' ? '#' + own.replace('#', '') : TILES_ACCENT;
+  tilesWorn = on ? tilesPalette(picked, tilesLight()) : null;
+  // on <body> as well, where the White theme sets its own
+  for (const el of [document.documentElement, document.body]) wearPalette(el, tilesWorn);
+  if (tilesWorn?.light) document.body.dataset.theme = 'white';
+  if (on) document.documentElement.style.setProperty('--accent', `rgb(${hexToRgb(tilesWorn.accentHi)})`);
+}
+/** The entry of a theme in the list (themes.js); an unknown name gets the default theme. */
+const themeOf = (id) => window.PhoneBoxThemes.find((t) => t.id === id) || window.PhoneBoxThemes[0];
+
 function applyTheme() {
   const chosen = cfg.display?.theme;
   const theme = chosen === 'system' ? (systemIsLight() ? 'white' : 'default') : chosen;
-  const name = ['amoled', 'midnight', 'warm', 'graphite', 'white', 'instrument', 'terminal', 'neumorphism', 'depth', 'umber', 'slate', 'paper'].includes(theme) ? theme : 'default';
-  // Paper is the White theme's light rules with its own colours (style.css, body[data-palette="paper"])
-  const paper = name === 'paper';
+  // a theme with a base is drawn with that one's rules in its own colours: Paper is White's (style.css, body[data-palette="paper"])
+  const { id: name, base } = themeOf(theme);
   for (const el of [document.body, document.documentElement]) {
-    el.dataset.theme = paper ? 'white' : name;
-    if (paper) el.dataset.palette = 'paper'; else delete el.dataset.palette;
+    el.dataset.theme = base || name;
+    if (base) el.dataset.palette = name; else delete el.dataset.palette;
   }
   // E-ink's High contrast (#2273) is drawn over the White theme only (e-ink-contrast.css)
   document.body.classList.toggle('e-ink-contrast', name === 'white' && cfg.display?.eInk === true && cfg.display?.eInkContrast === true);
@@ -6253,8 +6453,11 @@ function applyTheme() {
     document.documentElement.dataset.fontStyle = fontStyle;
     window.dispatchEvent(new Event('phonebox-fontstyle'));
   }
+  wearTiles(name === 'tiles');
   cssVars.clear(); // widgets built right after this read the new colours; the observers tell only later
   depthMotion(name === 'depth');
+  setLiquidGlassMotion(name === 'liquid-glass');
+  setLiquidGlassLens(name === 'liquid-glass');
   return name;
 }
 
@@ -6279,15 +6482,14 @@ export function applyDisplay() {
   const theme = applyTheme();
   applyEInk(d.eInk === true);
   applyNightText();
-  // the default teal accent was picked for the default look; the instrument theme keeps its signal orange unless the
-  // user chose a colour of their own (#1260)
-  // and the terminal theme its phosphor green
+  // the default teal accent was picked for the default look; a theme with an accent of its own keeps that unless the
+  // user chose a colour (#1260)
   const stock = !d.accent || d.accent.toLowerCase() === '#2dd4bf';
-  const quietAccent = { umber: '214, 160, 110', slate: '122, 162, 196', paper: '15, 118, 110' }[theme];
-  const accent = (theme === 'instrument' || theme === 'terminal' || quietAccent) && stock ? null : hexToRgb(d.accent);
+  const own = themeOf(theme).accent;
+  const accent = tilesWorn ? hexToRgb(tilesWorn.accentHi) : own && stock ? null : hexToRgb(d.accent);
   const before = DEFAULT_AMBIENT;
   const beforeTint = artTint;
-  DEFAULT_AMBIENT = accent || (theme === 'instrument' ? '255, 106, 43' : theme === 'terminal' ? '51, 255, 102' : quietAccent || '45, 212, 191');
+  DEFAULT_AMBIENT = accent || own || '45, 212, 191';
   document.documentElement.style.setProperty('--accent', `rgb(${DEFAULT_AMBIENT})`);
   displayTint = tintLevel(d.artTint);
   tintBoundsOf = null; // the theme may have changed its text colours: read them again
@@ -6295,16 +6497,19 @@ export function applyDisplay() {
   if (before !== DEFAULT_AMBIENT || beforeTint !== artTint || !artTint) setAmbient(artTint ? currentArtColor : null);
   setAlbumArt(currentArtImg); // the level or the theme (its text colour) may have changed
   applyWallpaper(d.wallpaper);
+  setLiquidGlassScene(theme === 'liquid-glass'); // after the e-ink, wallpaper and album art classes that take its place
   applyCustomFont();
   const fill = d.widgetFill ?? 100;
   document.body.style.setProperty('--global-tile-fill', String(Math.max(0, Math.min(100, fill)) / 100));
   document.body.classList.toggle('no-shadows', d.noShadows === true);
+  document.body.classList.toggle('thick-sliders', d.thickSliders === true);
   document.body.classList.toggle('page-edges-cutout', d.pageEdgesCutout === true);
   // Approval card text size (#1924): the card's text, padding and buttons scale together (fitApproval)
   approvalScale = Number.isInteger(d.approvalTextSize) && d.approvalTextSize > 100 && d.approvalTextSize <= 200 ? d.approvalTextSize / 100 : 1;
   fitApproval();
   applyToastLook(d);
   applyPageSwipe();
+  applyPageDirection();
   if (langChanged) {
     // Clear layoutKey so widgets that render their text once rebuild with the new translation overrides (#2578).
     if (textChanged) layoutKey = '';
@@ -6361,7 +6566,7 @@ export async function loadConfig() {
       if (JSON.stringify(previousCharge) !== JSON.stringify(cfg.charge)) refreshBatteryReminder?.();
       if (changed) {
         nightBeforeBuild();
-        buildLayout();
+        buildLayout(first);
         // the card's first ask: at setOnline nothing was mounted yet to gate on (this config is what mounts
         // the widgets), so a page showing the widget asks from here instead of waiting for the 30 s tick
         if (anyNeeds('llamaswap')) loadLlamaSwap();
@@ -6810,11 +7015,36 @@ function applyEInk(enabled) {
   }, enabled ? E_INK_REFRESH_MS : 250);
 }
 
+// A rect read forces a layout, and emit('fast') has just run the widgets that change the page, so probing the pulsing
+// elements on every tick costs the panel a reflow four times a second while it is awake. Probe at most once a second and
+// step the classes on every tick instead. Matching a selector forces no layout, so what decides whether a probe can see a
+// pulse at all - which elements pulse and which stack cards are the shown ones - is compared by identity on every tick
+// and probes at once when it changes: a pulse that appears, is replaced by another, or moves card starts on the next
+// tick. A pulse that only comes into view (an open sub page, a scroll) waits for the next probe, never more than a second.
+let pulseSeen = false, pulseProbedAt = -Infinity, pulseFound = null, pulseCards = null;
+const sameEls = (now, seen) => {
+  if (seen === null || now.length !== seen.length) return false;
+  for (let i = 0; i < now.length; i++) if (now[i] !== seen[i]) return false;
+  return true;
+};
 function beat() {
-  // a for..of leaves the NodeList as it is; spreading it built an array every 250 ms
-  let shown = false;
-  for (const el of document.querySelectorAll(PULSING)) if (pulseShown(el)) { shown = true; break; }
-  if (!shown) return;
+  // a for..of leaves the NodeList as it is; spreading it built an array every 250 ms, so the copies are only made when
+  // something changed
+  const found = document.querySelectorAll(PULSING);
+  // every stack keeps its own active card, so the whole list is compared, not the first one in the document
+  const cards = document.querySelectorAll('.stack-item.active');
+  const at = performance.now();
+  if (!sameEls(found, pulseFound) || !sameEls(cards, pulseCards)) {
+    pulseFound = [...found];
+    pulseCards = [...cards];
+    pulseProbedAt = -Infinity;
+  }
+  if (at - pulseProbedAt >= 1000) {
+    pulseProbedAt = at;
+    pulseSeen = false;
+    for (const el of found) if (pulseShown(el)) { pulseSeen = true; break; }
+  }
+  if (!pulseSeen) return;
   beatN++;
   const cl = document.documentElement.classList;
   for (const n of [2, 3, 4]) cl.toggle('beat-' + n, Math.floor(beatN / n) % 2 === 1);

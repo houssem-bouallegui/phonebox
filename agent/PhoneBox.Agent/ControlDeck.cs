@@ -68,8 +68,9 @@ public sealed partial class ControlDeck : BackgroundService
     private readonly IVirtualCamera? _camera;
     internal StreamerBot StreamerBot { get; init; } = new();
     private Task _silenceRecovery = Task.CompletedTask;
-    public ControlDeck(ConfigStore config, AudioControl audio, MediaMonitor media, ILogger<ControlDeck> log, SpotifyControl spotify, PlexControl plex, PushStore push, ObsMonitor obs)
-        : this(config, CreateNative(audio, media, log), log, null, push, audio, spotify, plex: plex, camera: obs) { }
+    private readonly AppCatalog? _apps;
+    public ControlDeck(ConfigStore config, AudioControl audio, MediaMonitor media, ILogger<ControlDeck> log, SpotifyControl spotify, PlexControl plex, PushStore push, ObsMonitor obs, AppCatalog? apps = null)
+        : this(config, CreateNative(audio, media, log), log, null, push, audio, spotify, plex: plex, camera: obs) { _apps = apps; }
 
     private static IDeckNative CreateNative(AudioControl audio, MediaMonitor media, ILogger log)
     {
@@ -211,7 +212,7 @@ public sealed partial class ControlDeck : BackgroundService
     /// levels, anything else does not.
     /// </summary>
     internal static void MapState(IEndpointRouteBuilder app) =>
-        app.MapGet("/api/controls/state", async (string? levels, ControlDeck deck, CancellationToken ct) =>
+        app.ForPhone("the Control Deck widgets").MapGet("/api/controls/state", async (string? levels, ControlDeck deck, CancellationToken ct) =>
             Results.Json(await deck.Snapshot(ct, WantsLevels(levels))));
 
     /// <summary>
@@ -221,7 +222,7 @@ public sealed partial class ControlDeck : BackgroundService
     /// with "Show sound levels on Linux" on), so asking here starts nothing.
     /// </summary>
     internal static void MapLevels(IEndpointRouteBuilder app) =>
-        app.MapGet("/api/controls/levels", (ControlDeck deck) => Results.Json(deck.Levels()));
+        app.ForPhone("the level meters").MapGet("/api/controls/levels", (ControlDeck deck) => Results.Json(deck.Levels()));
 
     internal const int LevelsCacheMs = 100;
     private readonly Lock _levelsGate = new();
@@ -261,7 +262,15 @@ public sealed partial class ControlDeck : BackgroundService
         var c = _config.Get();
         IReadOnlyList<DeckMedia> media = [];
         string? mediaError = null;
-        try { media = await _native.Media(ct); } catch { mediaError = "Media sessions are unavailable"; }
+        var artwork = c.Widgets(enabledPagesOnly: true).Any(w => w.Type == "media-remote" && w.Bool("showArtwork") == true);
+        var sequence = _covers.BeginRead();
+        try { media = await _native.PanelMedia(ct, artwork); }
+        catch { mediaError = "Media sessions are unavailable"; }
+        media = _covers.Publish(sequence, media, _config.Get());
+        if (OperatingSystem.IsWindows() && _apps is not null && media.Count > 1 &&
+            _config.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == "media-remote" &&
+                w.Bool("showSources") == true && string.IsNullOrEmpty(w.Str("player"))))
+            media = _apps.WithMediaIcons(media);
         object[] sleep;
         lock (_state) sleep = _sleep.Select(p => (object)new { id = p.Key, at = p.Value }).ToArray();
         return new

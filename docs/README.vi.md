@@ -52,7 +52,7 @@ Windows, Linux và macOS. Không cần root, tài khoản PhoneBox hay dịch v�
 <p align="center"><img src="hero-0.6.png" width="900" alt="PhoneBox trên ba chiếc điện thoại hiển thị các trang tự động hóa, trang chủ và lập kế hoạch"><br>
 <sub>Các bố cục ví dụ với dữ liệu demo.</sub></p>
 
-PhoneBox ghép nối một **ứng dụng Android** toàn màn hình với một **tác nhân máy tính (agent)** nhỏ gọn. Hãy xây dựng bảng điều khiển của bạn trong trình chỉnh sửa trực quan chạy trên trình duyệt: **153 widget**, **31 mẫu**, nhiều trang và xem trước trực tiếp. Kết nối nhiều điện thoại, mỗi chiếc với bố cục riêng, hoặc chuyển một chiếc điện thoại giữa các máy tính đã ghép nối.
+PhoneBox ghép nối một **ứng dụng Android** toàn màn hình với một **tác nhân máy tính (agent)** nhỏ gọn. Hãy xây dựng bảng điều khiển của bạn trong trình chỉnh sửa trực quan chạy trên trình duyệt: **170+ widget**, **35+ mẫu**, nhiều trang và xem trước trực tiếp. Kết nối nhiều điện thoại, mỗi chiếc với bố cục riêng, hoặc chuyển một chiếc điện thoại giữa các máy tính đã ghép nối.
 
 ## Bạn có thể làm gì
 
@@ -114,6 +114,8 @@ Chạy lại trình cài đặt để cập nhật hoặc sửa chữa bản cà
 
 Hãy đọc các script trước khi chạy chúng: [Windows](../setup.ps1) · [Linux/macOS](../setup.sh).
 [Hướng dẫn cài đặt](SETUP.md) bao gồm các tùy chọn, thành phần phụ thuộc, đường dẫn cài đặt, khắc phục sự cố và gỡ cài đặt.
+
+> **Chỉ tải bản chính thức:** PhoneBox miễn phí và chỉ được phát hành trên [trang phát hành](https://github.com/ersinkoc/phonebox/releases) của kho mã này. PhoneBox không có trang web nào khác. Một trang giả mạo đã đưa ra bản tải "PhoneBox" bị sửa đổi. Nếu bạn đã chạy tác nhân lấy từ nơi khác, hãy đọc [SECURITY.md](../SECURITY.md#official-downloads).
 
 ### 2. Kết nối điện thoại
 
@@ -230,7 +232,7 @@ Các nguồn cấp công khai được hỗ trợ có thể dự phòng qua agen
 Agent dùng **.NET 10**; ứng dụng Android dùng **Kotlin và WebView** với các widget viết bằng JavaScript thuần. Ứng dụng
 iOS tùy chọn dùng SwiftUI + `WKWebView` và tái sử dụng các tài nguyên bảng điều khiển của Android; xem
 [ios/PhoneBox/README.md](../ios/PhoneBox/README.md).
-Để dựng bản Android, cài **JDK 17** và **Android SDK Platform 35** (SDK dùng để dựng ứng dụng; bản thân ứng dụng
+Để dựng bản Android, cài **JDK 17** và **Android SDK Platform 36** (SDK dùng để dựng ứng dụng; bản thân ứng dụng
 chạy trên Android 5.0, API 21, trở lên).
 Xem trước bảng điều khiển và trình chỉnh sửa từ mã nguồn bằng Python 3, với dữ liệu mô phỏng:
 

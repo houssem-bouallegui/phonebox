@@ -88,6 +88,34 @@ public class UpdateBundleTests : IDisposable
         Assert.Equal("old", File.ReadAllText(Path.Combine(app, "Contents", "MacOS", "PhoneBoxAgent")));
     }
 
+    // hdiutil fails now and then on a busy runner ("Resource busy"): tried again, and its own words shown when it stays that way
+    private static async Task MakeImageAsync(string volume, string folder, string dmg)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var create = new ProcessStartInfo("/usr/bin/hdiutil");
+            foreach (var arg in new[] { "create", "-ov", "-volname", volume, "-srcfolder", folder, "-format", "UDZO", dmg }) create.ArgumentList.Add(arg);
+            var made = await ToolProcess.RunAsync(create, TimeSpan.FromMinutes(2), CancellationToken.None);
+            if (made.ExitCode == 0) return;
+            if (attempt == 4) Assert.Fail("hdiutil create: " + made.Output + made.Error);
+            await Task.Delay(TimeSpan.FromSeconds(2 * attempt));
+        }
+    }
+
+    /// <summary>Opening an image can fail for a moment on a busy runner too ("hdiutil: attach failed"): that is tried again,
+    /// any other error is the answer.</summary>
+    private static async Task ExtractAsync(string dmg, string destination)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try { await UpdateService.ExtractAppAsync(dmg, destination, CancellationToken.None); return; }
+            catch (InvalidOperationException e) when (attempt < 4 && e.Message.StartsWith("could not open the disk image", StringComparison.Ordinal))
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2 * attempt));
+            }
+        }
+    }
+
     [Fact]
     public async Task AppIsCopiedOutOfARealDiskImageAndTheImageIsDetached()
     {
@@ -96,14 +124,11 @@ public class UpdateBundleTests : IDisposable
         var app = MakeApp("image-src", "from-the-image");
         File.WriteAllText(Path.Combine(app, "Contents", "Info.plist"), "<plist/>");
         var dmg = Path.Combine(_root, "PhoneBox-test.dmg");
-        var create = Process.Start(new ProcessStartInfo("/usr/bin/hdiutil", ["create", "-volname", "PhoneBoxTest", "-srcfolder", src, "-format", "UDZO", dmg])
-            { RedirectStandardOutput = true, RedirectStandardError = true })!;
-        await create.WaitForExitAsync();
-        Assert.Equal(0, create.ExitCode);
+        await MakeImageAsync("PhoneBoxTest", src, dmg);
 
         var destination = Path.Combine(_root, "extracted", "PhoneBox.app");
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        await UpdateService.ExtractAppAsync(dmg, destination, CancellationToken.None);
+        await ExtractAsync(dmg, destination);
 
         Assert.Equal("from-the-image", File.ReadAllText(Path.Combine(destination, "Contents", "MacOS", "PhoneBoxAgent")));
         var mounted = Process.Start(new ProcessStartInfo("/sbin/mount") { RedirectStandardOutput = true })!;
@@ -119,12 +144,10 @@ public class UpdateBundleTests : IDisposable
         Directory.CreateDirectory(src);
         File.WriteAllText(Path.Combine(src, "readme.txt"), "no app here");
         var dmg = Path.Combine(_root, "empty.dmg");
-        var create = Process.Start(new ProcessStartInfo("/usr/bin/hdiutil", ["create", "-volname", "PhoneBoxEmpty", "-srcfolder", src, "-format", "UDZO", dmg])
-            { RedirectStandardOutput = true, RedirectStandardError = true })!;
-        await create.WaitForExitAsync();
+        await MakeImageAsync("PhoneBoxEmpty", src, dmg);
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            UpdateService.ExtractAppAsync(dmg, Path.Combine(_root, "never", "PhoneBox.app"), CancellationToken.None));
+            ExtractAsync(dmg, Path.Combine(_root, "never", "PhoneBox.app")));
         Assert.Contains("no PhoneBox.app", error.Message);
     }
 }
