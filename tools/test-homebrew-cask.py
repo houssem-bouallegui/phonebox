@@ -120,8 +120,8 @@ regenerated = subprocess.run(
 assert regenerated == cask_text, 'Casks/phonebox.rb must match make-cask.py output verbatim'
 
 release_yml = (ROOT / '.github/workflows/release.yml').read_text(encoding='utf-8')
-# shortcut: the fork ships Windows and Android only, so its release has no macOS DMGs to feed the cask; skip the release-workflow checks until it builds them
-if '.dmg' not in release_yml:
+# shortcut: the fork's agent matrix has no osx rows, so no macOS DMG is built to feed the cask; skip the release-workflow checks until it does
+if not re.search(r'rid: osx-', release_yml):
     print('ok: release workflow ships no macOS disk images; cask release-step check skipped')
     raise SystemExit(0)
 # the commands themselves, not a comment or another line that names the files: the generator
